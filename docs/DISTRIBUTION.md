@@ -11,7 +11,7 @@ Mooncakes [0.1.4](https://mooncakes.io/docs/miik-su/moontelemetry%400.1.4) 已�
 
 ## 从源码运行
 
-使用 `moon 0.1.20261104` / `moonc 0.10.20+65efd5b93` 和 Native C 编译器。
+从当前 main 构建时，使用 `moon 0.1.20261126` / `moonc 1.0.0-rc1+3c0520448` 和 Native C 编译器。
 Windows 使用 MSVC，Linux 使用 C 编译器及 async HTTPS 所需系统库。
 先用 `moon version --all` 确认实际工具链；本机系统版本可能与 CI 不同。
 
@@ -51,7 +51,7 @@ pkgtype(kind: "executable")
 
 ## 发布前核对
 
-可单独执行以下本地打包核对：
+本地打包核对使用 Windows 自带的 `tar` 或 Linux 的 `unzip` 读取归档清单：
 
 ```sh
 moon run tools/check_distribution.mbtx --target native

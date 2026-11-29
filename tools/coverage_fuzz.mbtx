@@ -109,11 +109,15 @@ async fn main {
     }
   }
   guard hits.length()>0 else { abort("no target coverage slots observed; refusing unguided result") }
+  let lock = @json.parse(@fs.read_file(".github/actions/setup-verified-moon/lock.json").text())
+  guard lock is Object(fields) && fields.get("version") is Some(String(compiler)) else {
+    abort("invalid compiler version in toolchain lock")
+  }
   let report : Json = {
     "schemaVersion":1,"kind":"coverage_guided_mutation",
     "sourceRevision":Json::string(@env.get_env_var("GITHUB_SHA").unwrap_or("local-working-tree")),
     "platform":Json::string(@env.get_env_var("RUNNER_OS").unwrap_or("local")),
-    "configuredCompiler":"0.10.20+65efd5b93",
+    "configuredCompiler":Json::string(compiler),
     "command":"moon build tests/fuzzcase --target native --enable-coverage; moon run tools/coverage_fuzz.mbtx --target native",
     "seed":"0x71a34c29","iterations":Json::number(rounds.to_double()),
     "coveredCounterSlots":Json::number(hits.length().to_double()),"interestingInputs":Json::number(interesting.to_double()),

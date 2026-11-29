@@ -13,7 +13,7 @@ pub(all) enum Transform {
     keys~ : Array[String],
     allowlist~ : Array[String]?,
     remove~ : Bool,
-    body~ : Bool
+    body~ : Bool,
   )
   Attributes(Array[Action])
   Resource(Array[Action])

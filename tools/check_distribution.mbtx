@@ -35,29 +35,34 @@ async fn main {
   assert_eq(field(manifest,"license"),"Apache-2.0")
   assert_eq(field(manifest,"readme"),"README.md")
   let moon=match @env.get_env_var("MOON_HOME") { Some(home)=>home+"/bin/"+(if windows(){"moon.exe"}else{"moon"}); None=>"moon" }
-  let (code,stdout,stderr) = @process.collect_output(moon,["package","--list"],no_console_window=true)
-  assert_eq(code,0,msg="package generation failed")
-  let output=@utf8.decode_lossy(stdout.binary())+"\n"+@utf8.decode_lossy(stderr.binary())
+  let (code,_,stderr) = @process.collect_output(moon,["package"],no_console_window=true)
+  assert_eq(code,0,msg=stderr.text())
+  let archive="_build/publish/"+name.replace_all(old="/",new="-")+"-"+version+".zip"
+  let (list_code,archive_list,list_stderr) = if windows() {
+    @process.collect_output("tar",["-tf",archive],no_console_window=true)
+  } else {
+    @process.collect_output("unzip",["-Z1",archive],no_console_window=true)
+  }
+  assert_eq(list_code,0,msg=list_stderr.text())
   let files : Array[String] = []
-  for line in output.split("\n") {
+  for line in archive_list.text().split("\n") {
     let path=line.trim().to_owned().replace_all(old="\\",new="/")
-    // Only relative archive entries that exist in this module are file rows;
-    // ignore tool progress and the absolute output-archive announcement.
-    if path.is_empty() || path.contains(":") || path.has_prefix("/") { continue }
-    if !@fs.exists(path) { continue }
+    if path.is_empty() { continue }
+    guard !path.contains(":") && !path.has_prefix("/") &&
+      !path.split("/").any(part=>part=="..") else {
+      abort("unexpected archive path: "+path)
+    }
     guard !path.split("/").any(part=>["_build","target",".mooncakes",".git"].contains(part.to_owned())) &&
       !path.split("/").any(part=>part=="credentials.json" || part==".env") && !path.has_suffix(".jsonl") else {
       abort("unexpected sensitive/generated package entry: "+path)
     }
-    files.push(path)
+    if !path.has_suffix("/") { files.push(path) }
   }
   for required in ["moon.mod","README.md","LICENSE","NOTICE","THIRD_PARTY_NOTICES.md","extensions/memory/rss.c","tests/fixtures/README.md","tests/fixtures/expanded/README.md","tests/fuzz-corpus/README.md","examples/codec-demo/main.mbt"] {
     assert_true(files.contains(required),msg="required distribution entry absent: "+required)
   }
   assert_true(@fs.read_file("LICENSE").text().contains("Apache License"))
   assert_true(@fs.read_file("THIRD_PARTY_NOTICES.md").text().contains("LLVM-exception"))
-  let archive="_build/publish/"+name.replace_all(old="/",new="-")+"-"+version+".zip"
-  assert_true(@fs.exists(archive))
   let (hash_code,hash_output,_)=if windows() { @process.collect_output("certutil",["-hashfile",archive,"SHA256"],no_console_window=true) } else { @process.collect_output("sha256sum",[archive],no_console_window=true) }
   assert_eq(hash_code,0)
   let hashes=@utf8.decode_lossy(hash_output.binary()).split("\n").map(line=>line.trim().to_owned().to_lower().split(" ").next().unwrap_or("").to_owned()).filter(s=>s.length()==64 && s.iter().all(c=>(c>='0' && c<='9') || (c>='a' && c<='f'))).collect()

@@ -44,7 +44,7 @@ gRPC、接收端 TLS、YAML、Profiles 和 Prometheus 抓取端点尚未实现�
 
 ## 快速开始
 
-已验证工具链：`moon 0.1.20261104` / `moonc 0.10.20+65efd5b93`，Native。
+当前 main 与 CI 使用的工具链：`moon 0.1.20261126` / `moonc 1.0.0-rc1+3c0520448`，Native。
 需要 Native C 编译器；Windows 使用 MSVC，Linux 需满足 async 原生／HTTPS 系统依赖。
 先用 `moon version --all` 确认命中的版本；系统旧版可能与 CI 固定工具链不同。
 
