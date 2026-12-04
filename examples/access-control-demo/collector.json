@@ -1,0 +1,19 @@
+{
+  "receivers": {
+    "otlp": {
+      "host": "127.0.0.1",
+      "allowed_ips": ["::ffff:127.0.0.1"],
+      "health_allowed_ips": ["127.0.0.1"],
+      "auth_token": "${env:MOONTELEMETRY_INGEST_TOKEN}",
+      "health_token": "${env:MOONTELEMETRY_HEALTH_TOKEN}",
+      "health_enabled": true,
+      "health_connection_reserve": 1
+    }
+  },
+  "exporters": { "file": { "path": "_build/access-control-demo/telemetry.jsonl" } },
+  "service": {
+    "pipelines": {
+      "logs": { "receivers": ["otlp"], "processors": [], "exporters": ["file"] }
+    }
+  }
+}

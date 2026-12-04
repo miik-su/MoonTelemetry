@@ -8,6 +8,7 @@ deployment administrator remain trusted.
 | Boundary / threat | Control | Evidence / retained limit |
 | --- | --- | --- |
 | Ingestion / unauthorized sender | Bearer and socket-peer checks before parsing | receiver_security_test.mbt; remote plain HTTP needs trusted TLS termination |
+| Probes / misrouted credentials or busy ingest | Separate probe token and optional source list; bounded listener headroom | access_control_test.mbt; unclassified sockets share the header deadline and listener |
 | Parser / large, deep, malformed data | Wire/UTF-8/type/field/record/depth limits, duplicate-key policy | core/data complexity/wire/model_boundary tests; bounded synchronous work is not preemptible |
 | Gzip / expansion or many members | Shared growing reservations, cumulative cap, 16 members | gzip_fuzz_test.mbt, dynamic_budget_test.mbt; logical budget is not RSS quota |
 | Filter config / expression cost | Typed DSL, depth 8, nodes 64, bounded groups/strings | processor/filter_test.mbt, config/filter_test.mbt; no script/regex |

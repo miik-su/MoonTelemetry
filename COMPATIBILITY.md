@@ -26,6 +26,7 @@ in docs/VALIDATION.md.
 | Area | Supported behavior |
 | --- | --- |
 | Transport | OTLP/HTTP JSON and protobuf on /v1/logs, /v1/metrics, /v1/traces; persistent connections |
+| Source access | Literal socket peers. IPv4 and IPv4-mapped IPv6 are equivalent; native IPv6 retains its address identity. Hostnames, CIDR and forwarded headers are outside this policy. |
 | Compression | gzip input, including up to 16 concatenated members; compressed and cumulative expanded sizes bounded |
 | Signals | Logs, traces, Gauge, Sum, Histogram, ExponentialHistogram and Summary |
 | Structure | Resource/scope attributes, events, links, exemplars, correlation IDs and typed AnyValue |

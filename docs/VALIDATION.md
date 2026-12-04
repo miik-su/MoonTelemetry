@@ -125,3 +125,17 @@ Target-host deployment and sustained disk-exhaustion recovery still require
 qualification for those environments. The 2026-11-26 record covers 24-hour
 synthetic loopback delivery; the 2026-11-23 record covers Compose/TLS and
 Windows Ctrl+Break in their test environments.
+## Receiver access-control acceptance
+
+The reported symptom was an allowed local source receiving rejection responses
+on valid OTLP logs and readiness. On Windows Native, the previous implementation
+rejected an IPv4 connection when the allowlist spelled the same address as
+`::ffff:127.0.0.1`. This is a confirmed local reproducer; the original reviewer's
+settings and connection path were unavailable.
+
+| Scope | Evidence |
+| --- | --- |
+| A01–A11, A15 | [Native access integration tests](../tests/integration/access_control_test.mbt) cover valid synthetic signals, source and token rejections, state transitions, IPv4/IPv6 normalization, and repeated successful ingest. |
+| A12 | The same suite holds 32 admitted ingest connections, checks excess ingest returns 503, and requires readiness to respond within 1.5 seconds with one configured reserve. |
+| A13–A14 | [Linux deployment check](../tools/check_deployment.mbtx) observes the Docker socket peer, enables explicit lists, verifies three signals through the private port and Nginx/TLS, and keeps the readiness endpoint private at the proxy. Its Actions artifact carries the tested revision and synthetic peer. |
+| Demonstration | [Secured quickstart](../examples/access-control-demo/run.mbtx) runs a separate Collector and verifies authorized JSONL delivery and rejection of swapped credentials. |

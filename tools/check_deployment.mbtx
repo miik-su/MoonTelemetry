@@ -74,6 +74,47 @@ async fn wait_health() -> Unit {
 }
 
 ///|
+async fn collect_bridge_peer(compose_file : String) -> String {
+  @async.with_timeout(15000, async fn() {
+    for ;; {
+      let denied = try {
+        let client = @http.Client("http://127.0.0.1:4318")
+        defer client.close()
+        let code = client.get("/health/ready", extra_headers=Map([
+          (@http.CaseInsensitiveString("Authorization"), "Bearer " + health_token),
+        ])).code
+        let _ = client.read_all()
+        code == 403
+      } catch { _ => false }
+      if denied {
+        let logs = compose(compose_file, ["logs", "--no-color"])
+        for line in logs.split("\n") {
+          if line.find("access denied endpoint=health status=403 peer=") is Some(_) {
+            return line.split(" peer=").collect()[1].trim().to_owned()
+          }
+        }
+      }
+      @async.sleep(100)
+    }
+  })
+}
+
+///|
+async fn assert_direct_signals() -> Unit {
+  for signal in ["logs", "metrics", "traces"] {
+    let client = @http.Client("http://127.0.0.1:4318")
+    defer client.close()
+    let fixture = @fs.read_file("tests/fixtures/" + signal + ".json").binary()
+    let response = client.post("/v1/" + signal, fixture, extra_headers=Map([
+      (@http.CaseInsensitiveString("Authorization"), "Bearer " + ingest_token),
+      (@http.CaseInsensitiveString("Content-Type"), "application/json"),
+    ]))
+    assert_eq(response.code, 200)
+    let _ = client.read_all()
+  }
+}
+
+///|
 async fn main {
   assert_eq(@env.get_env_var("RUNNER_OS"), Some("Linux"), msg="dedicated Linux runner required")
   let folder = @fs.realpath("_build") + "/deployment-check"
@@ -93,7 +134,13 @@ async fn main {
   let config = @fs.read_file("examples/deployment/collector.json").text()
   assert_true(config.contains("\"timeout_ms\": 100,"))
   // Keep a known pending batch so this test can prove stop flushes it.
-  @fs.write_file(prepared + "/collector.json", config.replace(old="\"timeout_ms\": 100,", new="\"timeout_ms\": 60000,"))
+  let config_path = prepared + "/collector.json"
+  let ready_config = config.replace(old="\"timeout_ms\": 100,", new="\"timeout_ms\": 60000,")
+  let health_field = "\"health_enabled\": true"
+  assert_true(ready_config.contains(health_field))
+  let probe_config = ready_config.replace(old=health_field,
+    new="\"allowed_ips\": [\"192.0.2.1\"], \"log_denied_peers\": true, " + health_field)
+  @fs.write_file(config_path, probe_config)
   let base = "_build/native/release/build/cmd/moontelemetry/moontelemetry"
   let binary = if @fs.exists(base + ".exe") { base + ".exe" } else { base }
   let _ = checked("cp", [binary, prepared + "/moontelemetry"])
@@ -128,7 +175,15 @@ async fn main {
     @fs.write_file(folder + "/collector.log", logs)
   })
   let _ = compose(compose_file, ["up", "-d", "--no-build", "--pull", "never"])
+  let bridge_peer = collect_bridge_peer(compose_file)
+  let _ = compose(compose_file, ["stop", "--timeout", "15"])
+  let allowed = Json::string(bridge_peer).stringify()
+  @fs.write_file(config_path, ready_config.replace(old=health_field,
+    new="\"allowed_ips\": [" + allowed + "], \"health_allowed_ips\": [" + allowed +
+      "], \"health_connection_reserve\": 1, " + health_field))
+  let _ = compose(compose_file, ["up", "-d", "--no-build", "--pull", "never"])
   wait_health()
+  assert_direct_signals()
   let success = @async.with_task_group(group => {
     let proxy = @process.spawn(group, "nginx", ["-p", prepared, "-c", nginx_config, "-g", "daemon off;"],
       stdout=nginx_log, stderr=nginx_log, cancel_handler=@process.graceful_cancel(timeout=2000))
@@ -162,6 +217,11 @@ async fn main {
     assert_eq(curl_status(cert, post + wrong + ["--data-binary", "@" + body, endpoint]), "401")
     assert_eq(curl_status(cert, post + auth + ["--data-binary", "@" + large, endpoint]), "413")
     assert_eq(curl_status(cert, post + auth + ["--data-binary", "@" + body, endpoint]), "200")
+    for signal in ["logs", "metrics", "traces"] {
+      assert_eq(curl_status(cert, post + auth + [
+        "--data-binary", "@tests/fixtures/" + signal + ".json", url + "/v1/" + signal,
+      ]), "200")
+    }
     assert_false(@fs.exists(data + "/telemetry.jsonl"))
     let _ = compose(compose_file, ["stop", "--timeout", "15"])
     let logs = compose(compose_file, ["logs", "--no-color"])
@@ -181,6 +241,8 @@ async fn main {
     "platform": "Linux", "fixtureOnly": true, "imageId": Json::string(image_id),
     "nginxBuild": Json::string(nginx_version), "composeVersion": Json::string(compose_version),
     "batchTimeoutOverrideMs": 60000, "verifiedTls": true, "privateHealth": true,
+    "composeSocketPeer": Json::string(bridge_peer), "literalAllowlistVerified": true,
+    "directAndProxiedSignals": ["logs", "metrics", "traces"],
     "methodRestricted": true, "requiresIngestToken": true, "bodyLimit": true,
     "redactedFileDelivery": true, "composeStopDrained": true, "passed": Json::boolean(success),
   }

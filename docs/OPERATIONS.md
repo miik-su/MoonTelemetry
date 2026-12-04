@@ -41,13 +41,18 @@ These defaults are also the maximum permitted settings.
 
 Non-loopback listeners require auth_token, unless an administrator explicitly
 sets allow_remote_without_auth: true. Send Authorization: Bearer <token>.
-allowed_ips restricts literal socket peer addresses; forwarded headers do not
-override the peer. Use an entire environment reference such as
+`allowed_ips` restricts literal socket peer addresses. Native IPv6 is distinct
+from IPv4; IPv4-mapped IPv6 is normalized to the equivalent IPv4 address.
+Forwarded headers do not override the peer. Use an entire environment reference such as
 `${env:OTLP_TOKEN}` for a secret configuration value. The receiver serves plain
 HTTP; remote deployments need trusted TLS termination.
 
 Health defaults to enabled on loopback and disabled remotely. Explicit remote
-health_enabled requires a separate health_token. Status includes lifecycle,
+`health_enabled` requires a separate `health_token`. Use the ingest token only
+on OTLP paths and the health token only for probes. Set `health_allowed_ips` to
+a nonempty list for independent probe sources; omitting it inherits `allowed_ips`.
+Receiver counters include health requests and health successes as subsets of
+the existing request totals. Status includes lifecycle,
 logical budgets, RSS, receiver requests/rejections/timeouts, pipeline filtering,
 processor failures, queue overflow/shutdown losses and per-destination export
 counts, retry attempts and safe error categories. It excludes request bodies
@@ -64,9 +69,18 @@ returns 200 only for lifecycle status ready, otherwise 503. It does not promise
 capacity for every signal or destination. Both use the same health enablement,
 source restrictions and token policy. `/health` retains the legacy HTTP 200
 snapshot behavior; load balancers should use `/health/ready`.
-Health probes share the receiver listener and connection permits with telemetry.
-Reserve connection headroom for probes; a fully occupied persistent-connection
-limit may prevent a new probe from reaching the handler.
+Use separate HTTP connections for ingest and health probes. Optional
+`health_connection_reserve` adds 1–16 bounded listener slots when health is enabled.
+It defaults to zero for existing configurations. The receiver still admits at
+most `max_connections` persistent ingest connections. The service-wide
+connection limit counts both capacities. With the reserve enabled, a successful
+probe closes its connection to return the slot. An unclassified socket can hold
+a slot until the header deadline; use deployment-level isolation when probes
+must remain available during connection floods.
+
+For deployment diagnosis, `log_denied_peers: true` logs rate-limited 401/403
+events with the canonical socket IP and route class. It defaults to false.
+Keep these logs private; they contain network addresses.
 
 ## Queues and delivery
 

@@ -2,9 +2,9 @@ name: Linux Compose and TLS deployment checks
 on:
   workflow_dispatch:
   push:
-    paths: ['.github/actions/setup-verified-moon/**', 'examples/deployment/**', 'tools/check_deployment.mbtx', '.github/workflows/deployment.yml', 'cmd/moontelemetry/**', 'service/**', 'receiver/**']
+    paths: ['.github/actions/setup-verified-moon/**', 'examples/deployment/**', 'tools/check_deployment.mbtx', '.github/workflows/deployment.yml', 'cmd/moontelemetry/**', 'service/**', 'receiver/**', 'config/**']
   pull_request:
-    paths: ['.github/actions/setup-verified-moon/**', 'examples/deployment/**', 'tools/check_deployment.mbtx', '.github/workflows/deployment.yml', 'cmd/moontelemetry/**', 'service/**', 'receiver/**']
+    paths: ['.github/actions/setup-verified-moon/**', 'examples/deployment/**', 'tools/check_deployment.mbtx', '.github/workflows/deployment.yml', 'cmd/moontelemetry/**', 'service/**', 'receiver/**', 'config/**']
 permissions:
   contents: read
 jobs:

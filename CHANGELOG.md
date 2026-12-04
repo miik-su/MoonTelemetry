@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Match IP allowlists by canonical socket address, including IPv4-mapped IPv6.
+- Add independent health source lists, optional probe connection headroom and
+  rate-limited access diagnostics. Existing health source policy is inherited.
+- Add a secured quickstart and dedicated access-control regression coverage.
+
 ## 0.1.4
 
 - Add per-record conditional routing after processors and batching, with

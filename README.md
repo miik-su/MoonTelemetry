@@ -78,6 +78,18 @@ moon run tools/check_quickstart.mbtx --target native
 
 ## 配置与安全
 
+在仓库根目录可复现开启访问控制的 Collector：
+
+```sh
+moon build cmd/moontelemetry --target native --release
+moon run examples/access-control-demo/run.mbtx --target native
+```
+
+演示使用临时 IPv4 回环监听、合成数据和两种凭据，验证 OTLP 接收返回 200 后实际写入
+JSONL、独立就绪探针返回 200，以及交换两种凭据时返回 401。
+OTLP 使用 `auth_token`，健康检查使用 `health_token`。
+`health_allowed_ips` 省略时继承 `allowed_ips`。配置细节见[运行说明](docs/OPERATIONS.md#network-and-health-access)。
+
 - [普通示例](examples/collector.json)：保留正文，适合本地合成数据开发。
 - [严格隐私示例](examples/strict-security.json)：设置独立的 ingest／health token，遮盖正文并移除非允许属性。
 - [过滤示例](examples/filtered-collector.json)：只删除明确标记、开发环境中的低严重度日志；[规则说明](docs/FILTERING.md)。

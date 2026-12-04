@@ -41,7 +41,13 @@ Keep direct 4318 access restricted. Socket-peer allowlists see the proxy/bridge
 address, not the original client; forwarded headers are not an authentication
 or source-IP authority. Configure client-network controls on the trusted proxy.
 Use a separate, restricted path to probe `/health/ready` with the health token;
-reserve connection headroom because health shares the ingestion listener.
+set `health_allowed_ips` to the probe's observed peer if it differs from ingest
+and configure `health_connection_reserve` for persistent ingest workloads.
+On Docker bridge networks, check the actual peer from the deployed listener
+before setting either list. The host's published loopback address is the
+destination and can differ from the socket peer seen in the container.
+Keep Nginx health routes private; enforce original-client network rules at the
+proxy and use the proxy's observed socket peer in the Collector allowlist.
 
 Logical budgets are not a process RSS ceiling. The example's 128 MiB logical
 budget and 256 MiB container limit are starting values, not a sizing guarantee.

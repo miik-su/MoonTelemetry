@@ -29,7 +29,10 @@ reporter. This policy does not authorize testing other people's deployments.
   enables unauthenticated remote access. Plain HTTP exposes tokens and telemetry;
   terminate TLS at a trusted reverse proxy before remote deployment.
 - Health is disabled by default outside loopback; remote health requires its own
-  token. Source-IP allowlists use socket peers; forwarded headers are not trusted.
+  token. An omitted health source list inherits the ingest list. Source-IP
+  allowlists use socket peers; forwarded headers are not trusted.
+- Optional denial diagnostics contain socket addresses but exclude credentials
+  and telemetry. Limit access to the resulting operational logs.
 - Keep output directories private. Preflight rejects file/rotation collisions and
   existing symlink outputs, but cannot prevent a hostile local user replacing
   directories after validation. It is not a filesystem sandbox.

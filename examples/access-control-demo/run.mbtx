@@ -1,0 +1,79 @@
+----
+import {
+  "moonbitlang/async@0.22.5",
+  "moonbitlang/async@0.22.5/fs",
+  "moonbitlang/async@0.22.5/http",
+  "moonbitlang/async@0.22.5/process",
+  "moonbitlang/async@0.22.5/socket",
+  "moonbitlang/core/json",
+}
+----
+
+///|
+async fn request(url : String, path : String, token : String, body? : Bytes) -> Int {
+  let client = @http.Client(url)
+  defer client.close()
+  let headers = Map([
+    (@http.CaseInsensitiveString("Authorization"), "Bearer " + token),
+    (@http.CaseInsensitiveString("Content-Type"), "application/json"),
+  ])
+  let response = match body {
+    Some(data) => client.post(path, data, extra_headers=headers)
+    None => client.get(path, extra_headers=headers)
+  }
+  let _ = client.read_all()
+  response.code
+}
+
+///|
+async fn main {
+  let folder = @fs.tmpdir(prefix="moontelemetry-access-")
+  defer @fs.rmdir(folder, recursive=true)
+  let output = folder + "/telemetry.jsonl"
+  let template = @fs.read_file("examples/access-control-demo/collector.json").text()
+  guard @json.parse(template) is Object(cfg) &&
+    cfg.get("receivers") is Some(Object(receivers)) &&
+    receivers.get("otlp") is Some(Object(receiver)) &&
+    cfg.get("exporters") is Some(Object(exporters)) &&
+    exporters.get("file") is Some(Object(file)) else { abort("invalid demo config") }
+  let listener = @http.Server(@socket.Addr::new(2130706433U, 0))
+  let port = listener.addr.port()
+  listener.close()
+  receiver["port"] = Json::number(port.to_double())
+  file["path"] = Json::string(output)
+  @fs.write_file(folder + "/collector.json", Json::object(cfg).stringify())
+  let cli_base = "_build/native/release/build/cmd/moontelemetry/moontelemetry"
+  let cli = if @fs.exists(cli_base + ".exe") { cli_base + ".exe" } else { cli_base }
+  guard @fs.exists(cli) else { abort("run moon build cmd/moontelemetry --target native --release first") }
+  let url = "http://127.0.0.1:\{port}"
+  let fixture = @fs.read_file("tests/fixtures/logs.json").binary()
+  // These values are confined to the ephemeral loopback-only demonstration.
+  let ingest = "synthetic-ingest-example"
+  let health = "synthetic-health-example"
+  @async.with_task_group(async fn(group) {
+    let collector = @process.spawn(group, cli, ["run", "--config", folder + "/collector.json"],
+      extra_env={"MOONTELEMETRY_INGEST_TOKEN": ingest, "MOONTELEMETRY_HEALTH_TOKEN": health},
+      cancel_handler=@process.hard_cancel(), no_console_window=true)
+    defer collector.cancel()
+    @async.with_timeout(10000, async fn() {
+      for ;; {
+        let ready = try { request(url, "/health/ready", health) == 200 } catch { _ => false }
+        if ready { break }
+        @async.sleep(25)
+      }
+    })
+    assert_eq(request(url, "/health/live", health), 200)
+    assert_eq(request(url, "/health/ready", ingest), 401)
+    assert_eq(request(url, "/v1/logs", health, body=fixture), 401)
+    assert_eq(request(url, "/v1/logs", ingest, body=fixture), 200)
+    @async.with_timeout(5000, async fn() {
+      for ;; {
+        if @fs.exists(output) && @fs.read_file(output).text().contains("\"logRecords\"") { break }
+        @async.sleep(25)
+      }
+    })
+    collector.cancel()
+    let _ = collector.wait()
+  })
+  println("Verified access control: readiness 200, swapped credentials 401, OTLP 200 and JSONL delivery")
+}
