@@ -86,17 +86,20 @@ async fn collect_bridge_peer(compose_file : String) -> String {
         let _ = client.read_all()
         code == 403
       } catch { _ => false }
-      if denied {
-        let logs = compose(compose_file, ["logs", "--no-color"])
-        for line in logs.split("\n") {
-          if line.find("access denied endpoint=health status=403 peer=") is Some(_) {
-            return line.split(" peer=").collect()[1].trim().to_owned()
-          }
-        }
-      }
+      if denied { break }
       @async.sleep(100)
     }
   })
+  // Stopping the synthetic probe process flushes its redirected output.
+  let _ = compose(compose_file, ["stop", "--timeout", "15"])
+  let logs = compose(compose_file, ["logs", "--no-color"])
+  let prefix = "access denied endpoint=health status=403 peer="
+  for line in logs.split("\n") {
+    if line.find(prefix) is Some(start) {
+      return line[start + prefix.length():].trim().to_owned()
+    }
+  }
+  abort("collector returned 403 but its socket peer was missing from diagnostics")
 }
 
 ///|
@@ -175,16 +178,18 @@ async fn main {
     @fs.write_file(folder + "/collector.log", logs)
   })
   let _ = compose(compose_file, ["up", "-d", "--no-build", "--pull", "never"])
+  println("Checking Docker readiness with an intentionally unlisted test peer")
   let bridge_peer = collect_bridge_peer(compose_file)
-  let _ = compose(compose_file, ["stop", "--timeout", "15"])
   let allowed = Json::string(bridge_peer).stringify()
   @fs.write_file(config_path, ready_config.replace(old=health_field,
     new="\"allowed_ips\": [" + allowed + "], \"health_allowed_ips\": [" + allowed +
       "], \"health_connection_reserve\": 1, " + health_field))
   let _ = compose(compose_file, ["up", "-d", "--no-build", "--pull", "never"])
+  println("Checking Docker readiness with the observed socket peer allowlisted")
   wait_health()
   assert_direct_signals()
   let success = @async.with_task_group(group => {
+    println("Checking TLS proxy ingestion and its private health boundary")
     let proxy = @process.spawn(group, "nginx", ["-p", prepared, "-c", nginx_config, "-g", "daemon off;"],
       stdout=nginx_log, stderr=nginx_log, cancel_handler=@process.graceful_cancel(timeout=2000))
     defer proxy.cancel()

@@ -166,6 +166,31 @@ async test "mapped allowlist admits IPv4 OTLP signals and authenticated readines
 }
 
 ///|
+async fn assert_ipv6_response(
+  address : @socket.Addr,
+  path : String,
+  token : String,
+  body? : Bytes,
+) -> Unit {
+  // Connect to the literal socket address so this test depends on IPv6,
+  // even when the HTTP client cannot resolve a bracketed URL host.
+  @async.with_timeout(5000, async fn() {
+    let conn = @socket.Tcp::connect(address)
+    defer conn.close()
+    let verb = if body is Some(_) { "POST" } else { "GET" }
+    let payload = body.unwrap_or(b"")
+    conn.write(
+      "\{verb} \{path} HTTP/1.1\r\nHost: [::1]\r\nAuthorization: Bearer \{token}\r\nContent-Type: application/json\r\nContent-Length: \{payload.length()}\r\n\r\n",
+    )
+    if !payload.is_empty() {
+      conn.write(payload)
+    }
+    let status = conn.read_until("\r\n").unwrap_or("")
+    assert_true(status.has_prefix("HTTP/1.1 200 "), msg=status)
+  })
+}
+
+///|
 async test "native IPv6 loopback admits all signals with equivalent address spelling" {
   let server = @http.Server(@socket.Addr::parse("[::1]:0"))
   defer server.close()
@@ -175,7 +200,6 @@ async test "native IPv6 loopback admits all signals with equivalent address spel
     "auth_token": "ingest-key",
     "health_token": "health-key",
   })
-  let url = "http://[::1]:\{server.addr.port()}"
   let mut admitted = 0
   @async.with_task_group(async fn(group) {
     let task = group.spawn(async fn() {
@@ -184,13 +208,17 @@ async test "native IPv6 loopback admits all signals with equivalent address spel
         0
       })
     })
-    let client = @http.Client(url)
-    defer client.close()
     for signal in ["logs", "metrics", "traces"] {
-      assert_eq(access_post(client, signal, "ingest-key"), 200)
+      let fixture = @fs.read_file("tests/fixtures/" + signal + ".json").binary()
+      assert_ipv6_response(
+        server.addr,
+        "/v1/" + signal,
+        "ingest-key",
+        body=fixture,
+      )
     }
-    assert_eq(access_health(client, "/health/live", "health-key"), 200)
-    assert_eq(access_health(client, "/health/ready", "health-key"), 200)
+    assert_ipv6_response(server.addr, "/health/live", "health-key")
+    assert_ipv6_response(server.addr, "/health/ready", "health-key")
     assert_eq(admitted, 3)
     task.cancel()
   })
