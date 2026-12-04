@@ -350,7 +350,8 @@ pub fn parse(
       [
         "host", "port", "max_body_bytes", "timeout_ms", "max_connections", "header_timeout_ms",
         "body_idle_timeout_ms", "processing_timeout_ms", "health_enabled", "health_token",
-        "auth_token", "allowed_ips", "allow_remote_without_auth",
+        "auth_token", "allowed_ips", "health_allowed_ips", "health_connection_reserve",
+        "allow_remote_without_auth", "log_denied_peers",
       ],
       p,
     )
@@ -387,6 +388,20 @@ pub fn parse(
       } else {
         []
       },
+      health_allowed_ips: if m.contains("health_allowed_ips") {
+        Some(names(m, "health_allowed_ips", p))
+      } else {
+        None
+      },
+      health_connection_reserve: number(
+        m,
+        "health_connection_reserve",
+        0,
+        p,
+        min=0,
+        max=16,
+      ),
+      log_denied_peers: boolean(m, "log_denied_peers", false, p),
       allow_remote_without_auth: boolean(
         m, "allow_remote_without_auth", false, p,
       ),
@@ -404,15 +419,30 @@ pub fn parse(
         p, "non-loopback listeners require auth_token or explicit allow_remote_without_auth",
       )
     }
-    for ip in receiver.allowed_ips {
-      let _ = @socket.Addr::parse(
-        (if ip.contains(":") { "[" + ip + "]" } else { ip }) + ":1",
-      ) catch {
-        _ =>
-          raise @component.Configuration(
-            p + ": allowed_ips requires literal IP addresses",
-          )
+    for
+      (field, ips) in [
+        ("allowed_ips", receiver.allowed_ips),
+        ("health_allowed_ips", receiver.health_allowed_ips.unwrap_or([])),
+      ] {
+      for ip in ips {
+        let _ = @socket.Addr::parse(
+          (if ip.contains(":") { "[" + ip + "]" } else { ip }) + ":1",
+        ) catch {
+          _ =>
+            raise @component.Configuration(
+              p + "." + field + ": expected literal IP addresses",
+            )
+        }
       }
+    }
+    if receiver.health_allowed_ips is Some(ips) && ips.is_empty() {
+      error(
+        p + ".health_allowed_ips",
+        "expected at least one IP or omit to inherit allowed_ips",
+      )
+    }
+    if !receiver.health_enabled && receiver.health_connection_reserve > 0 {
+      error(p + ".health_connection_reserve", "requires health_enabled")
     }
     if receiver.health_enabled &&
       receiver.health_token.is_empty() &&
@@ -641,7 +671,7 @@ pub fn parse(
   let mut connections = 0L
   for id, r in receivers {
     if pipelines.any(p => p.receivers.contains(id)) {
-      connections += r.max_connections.to_int64()
+      connections += (r.max_connections + r.health_connection_reserve).to_int64()
       if (r.max_body_bytes + 1).min(8192).to_int64() * 3L >
         request_memory_budget_bytes.to_int64() {
         error(

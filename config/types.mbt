@@ -35,6 +35,9 @@ pub struct ReceiverSpec {
   health_token : String
   auth_token : String
   allowed_ips : Array[String]
+  health_allowed_ips : Array[String]?
+  health_connection_reserve : Int32
+  log_denied_peers : Bool
   allow_remote_without_auth : Bool
 }
 

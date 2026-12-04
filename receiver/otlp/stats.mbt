@@ -6,6 +6,9 @@ pub struct ReceiverStats {
   mut timeouts : Int64
   mut connections : Int32
   mut last_status : Int32
+  mut health_requests : Int64
+  mut health_successes : Int64
+  mut last_denial_log : Int64?
 }
 
 ///|
@@ -17,6 +20,9 @@ pub fn ReceiverStats::new() -> ReceiverStats {
     timeouts: 0L,
     connections: 0,
     last_status: 0,
+    health_requests: 0L,
+    health_successes: 0L,
+    last_denial_log: None,
   }
 }
 
@@ -29,5 +35,7 @@ pub fn ReceiverStats::to_json(self : ReceiverStats) -> Json {
     "timeouts": Json::string(self.timeouts.to_string()),
     "activeConnections": Json::number(self.connections.to_double()),
     "lastRejectedStatus": Json::number(self.last_status.to_double()),
+    "healthRequests": Json::string(self.health_requests.to_string()),
+    "healthSuccessfulRequests": Json::string(self.health_successes.to_string()),
   }
 }

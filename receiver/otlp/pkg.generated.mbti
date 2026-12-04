@@ -38,6 +38,9 @@ pub struct ReceiverStats {
   mut timeouts : Int64
   mut connections : Int32
   mut last_status : Int32
+  mut health_requests : Int64
+  mut health_successes : Int64
+  mut last_denial_log : Int64?
 }
 pub fn ReceiverStats::new() -> Self
 pub fn ReceiverStats::to_json(Self) -> @json.Json

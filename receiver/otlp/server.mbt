@@ -185,6 +185,8 @@ async fn send_failure(
 async fn handle(
   conn : @http.ServerConnection,
   cfg : @config.ReceiverSpec,
+  policy : AccessPolicy,
+  admit_ingest : () -> Bool,
   consume : (@data.Envelope) -> Int32 raise,
   health : () -> Json,
   budget : @component.MemoryBudget,
@@ -199,6 +201,11 @@ async fn handle(
     conn.read_request()
   })
   stats.requests += 1L
+  let health_request = request.meth == Get &&
+    ["/health", "/health/live", "/health/ready"].contains(request.path)
+  if health_request {
+    stats.health_requests += 1L
+  }
   let error_json = if route(request.path) is Some(_) {
     json_encoding(
       request.headers
@@ -208,23 +215,13 @@ async fn handle(
   } else {
     true
   }
-  if !cfg.allowed_ips.is_empty() {
-    let peer = conn.client_addr()
-    let allowed = cfg.allowed_ips.any(ip => {
-      let address = @socket.Addr::parse(
-        (if ip.contains(":") { "[" + ip + "]" } else { ip }) + ":\{peer.port()}",
-      ) catch {
-        _ => return false
-      }
-      address == peer
-    })
-    if !allowed {
-      failure(conn, 403, "source not allowed", error_json)
-      return
-    }
+  let peer = conn.client_addr()
+  if !policy.allows(peer, health=health_request) {
+    trace_denial(cfg, stats, peer, 403, health=health_request)
+    failure(conn, 403, "source not allowed", error_json)
+    return
   }
-  if request.meth == Get &&
-    ["/health", "/health/live", "/health/ready"].contains(request.path) {
+  if health_request {
     if !cfg.health_enabled {
       failure(conn, 404, "not found", true)
       return
@@ -234,6 +231,7 @@ async fn handle(
         .get(@http.CaseInsensitiveString("Authorization"))
         .unwrap_or("")
       if !token_equal(supplied, "Bearer " + cfg.health_token) {
+        trace_denial(cfg, stats, peer, 401, health=true)
         failure(conn, 401, "authentication required", true)
         return
       }
@@ -242,12 +240,18 @@ async fn handle(
     let ready = snapshot is Object(fields) &&
       fields.get("status") == Some(Json::string("ready"))
     let code = if request.path == "/health/ready" && !ready { 503 } else { 200 }
-    respond(conn, code, @utf8.encode(snapshot.stringify()), true)
+    // Return probe capacity immediately when a reserve is configured.
+    let close = cfg.health_connection_reserve > 0
+    respond(conn, code, @utf8.encode(snapshot.stringify()), true, close~)
     if code == 200 {
       stats.successes += 1L
+      stats.health_successes += 1L
     } else {
       stats.rejected += 1L
       stats.last_status = code
+    }
+    if close {
+      conn.close()
     }
     return
   }
@@ -279,6 +283,7 @@ async fn handle(
       .unwrap_or(""),
       "Bearer " + cfg.auth_token,
     ) {
+    trace_denial(cfg, stats, peer, 401, health=false)
     failure(conn, 401, "authentication required", json)
     return
   }
@@ -288,6 +293,10 @@ async fn handle(
     .to_lower()
   if encoding != "identity" && encoding != "gzip" {
     failure(conn, 415, "unsupported content encoding", json)
+    return
+  }
+  if !admit_ingest() {
+    failure(conn, 503, "ingest connection limit reached", json)
     return
   }
   // Charge each phase before growth rather than reserving the maximum body.
@@ -388,16 +397,6 @@ async fn handle(
 }
 
 ///|
-fn token_equal(a : String, b : String) -> Bool {
-  let mut different = a.length() ^ b.length()
-  for i in 0..<b.length() {
-    different = different |
-      ((if i < a.length() { a[i].to_int() } else { 0 }) ^ b[i].to_int())
-  }
-  different == 0
-}
-
-///|
 pub async fn serve(
   server : @http.Server,
   cfg : @config.ReceiverSpec,
@@ -408,7 +407,11 @@ pub async fn serve(
   limits~ : @data.Limits = @data.Limits::default(),
   stats~ : ReceiverStats = ReceiverStats::new(),
 ) -> Unit {
-  let permits = @async.Semaphore(cfg.max_connections)
+  let policy = AccessPolicy::new(cfg)
+  let permits = @async.Semaphore(
+    cfg.max_connections + cfg.health_connection_reserve,
+  )
+  let ingest_permits = @async.Semaphore(cfg.max_connections)
   @async.with_task_group(async fn(group) {
     for ;; {
       permits.acquire()
@@ -417,15 +420,26 @@ pub async fn serve(
         server.accept()
       }
       group.spawn_bg(async fn() {
+        let mut ingest_slot = false
+        fn admit_ingest() {
+          if !ingest_slot {
+            ingest_slot = ingest_permits.try_acquire()
+          }
+          ingest_slot
+        }
         stats.connections += 1
         defer {
           stats.connections -= 1
         }
         defer permits.release()
+        defer (if ingest_slot { ingest_permits.release() })
         defer conn.close()
         for ;; {
           @async.with_timeout(cfg.timeout_ms, async fn() {
-            handle(conn, cfg, consume, health, budget, requests, limits, stats)
+            handle(
+              conn, cfg, policy, admit_ingest, consume, health, budget, requests,
+              limits, stats,
+            )
           }) catch {
             @async.TimeoutError => {
               stats.timeouts += 1L
