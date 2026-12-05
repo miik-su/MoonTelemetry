@@ -47,11 +47,14 @@ async fn compose(file : String, args : Array[String]) -> String {
 
 ///|
 async fn curl_status(ca : String, args : Array[String]) -> String {
-  checked("curl", [
+  let (code, stdout, stderr) = @process.collect_output("curl", ([
     "--silent", "--show-error", "--noproxy", "*", "--max-time", "5",
     "--cacert", ca, "--resolve", "telemetry.example.invalid:8443:127.0.0.1",
     "--output", "/dev/null", "--write-out", "%{http_code}",
-  ] + args)
+  ] + args)[:])
+  // A failed connection must be catchable by the proxy startup probe.
+  assert_eq(code, 0, msg=stderr.text())
+  stdout.text().trim().to_owned()
 }
 
 ///|
