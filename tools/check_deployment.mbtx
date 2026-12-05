@@ -55,17 +55,23 @@ async fn curl_status(ca : String, args : Array[String]) -> String {
 }
 
 ///|
+async fn private_health_status(path : String) -> Int {
+  let client = @http.Client("http://127.0.0.1:4318")
+  defer client.close()
+  let status = client.get(path, extra_headers=Map([
+    (@http.CaseInsensitiveString("Authorization"), "Bearer " + health_token),
+  ])).code
+  let _ = client.read_all()
+  status
+}
+
+///|
 async fn wait_health() -> Unit {
   @async.with_timeout(15000, async fn() {
     while true {
       let ready = try {
-        let client = @http.Client("http://127.0.0.1:4318")
-        defer client.close()
-        let code = client.get("/health/ready", extra_headers=Map([
-          (@http.CaseInsensitiveString("Authorization"), "Bearer " + health_token),
-        ])).code
-        let _ = client.read_all()
-        code == 200
+        private_health_status("/health/ready") == 200 &&
+          private_health_status("/health/live") == 200
       } catch { _ => false }
       if ready { break }
       @async.sleep(100)
@@ -78,13 +84,7 @@ async fn collect_bridge_peer(compose_file : String) -> String {
   @async.with_timeout(15000, async fn() {
     for ;; {
       let denied = try {
-        let client = @http.Client("http://127.0.0.1:4318")
-        defer client.close()
-        let code = client.get("/health/ready", extra_headers=Map([
-          (@http.CaseInsensitiveString("Authorization"), "Bearer " + health_token),
-        ])).code
-        let _ = client.read_all()
-        code == 403
+        private_health_status("/health/ready") == 403
       } catch { _ => false }
       if denied { break }
       @async.sleep(100)
@@ -197,7 +197,8 @@ async fn main {
     @async.with_timeout(10000, async fn() {
       while true {
         let ready = try {
-          curl_status(cert, [url + "/health/ready"]) == "404"
+          curl_status(cert, [url + "/health/ready"]) == "404" &&
+            curl_status(cert, [url + "/health/live"]) == "404"
         } catch { _ => false }
         if ready { break }
         @async.sleep(100)
@@ -234,6 +235,9 @@ async fn main {
     let delivered = @fs.read_file(data + "/telemetry.jsonl").text()
     assert_true(delivered.contains("[REDACTED]"))
     assert_false(delivered.contains("synthetic-private"))
+    for field in ["resourceLogs", "resourceMetrics", "resourceSpans"] {
+      assert_true(delivered.contains(Json::string(field).stringify()), msg="missing delivered " + field)
+    }
     proxy.cancel()
     let _ = proxy.wait()
     true
@@ -247,7 +251,7 @@ async fn main {
     "nginxBuild": Json::string(nginx_version), "composeVersion": Json::string(compose_version),
     "batchTimeoutOverrideMs": 60000, "verifiedTls": true, "privateHealth": true,
     "composeSocketPeer": Json::string(bridge_peer), "literalAllowlistVerified": true,
-    "directAndProxiedSignals": ["logs", "metrics", "traces"],
+    "directAndProxiedSignals": ["logs", "metrics", "traces"], "deliveredSignalsVerified": true,
     "methodRestricted": true, "requiresIngestToken": true, "bodyLimit": true,
     "redactedFileDelivery": true, "composeStopDrained": true, "passed": Json::boolean(success),
   }

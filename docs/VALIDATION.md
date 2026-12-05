@@ -125,6 +125,7 @@ Target-host deployment and sustained disk-exhaustion recovery still require
 qualification for those environments. The 2026-11-26 record covers 24-hour
 synthetic loopback delivery; the 2026-11-23 record covers Compose/TLS and
 Windows Ctrl+Break in their test environments.
+
 ## Receiver access-control acceptance
 
 The reported symptom was an allowed local source receiving rejection responses
@@ -135,7 +136,11 @@ settings and connection path were unavailable.
 
 | Scope | Evidence |
 | --- | --- |
-| A01–A11, A15 | [Native access integration tests](../tests/integration/access_control_test.mbt) cover valid synthetic signals, source and token rejections, state transitions, IPv4/IPv6 normalization, and repeated successful ingest. |
-| A12 | The same suite holds 32 admitted ingest connections, checks excess ingest returns 503, and requires readiness to respond within 1.5 seconds with one configured reserve. |
-| A13–A14 | [Linux deployment check](../tools/check_deployment.mbtx) observes the Docker socket peer, enables explicit lists, verifies three signals through the private port and Nginx/TLS, and keeps the readiness endpoint private at the proxy. Its Actions artifact carries the tested revision and synthetic peer. |
+| A01–A11 | [Native access integration tests](../tests/integration/access_control_test.mbt) cover valid synthetic signals, source and token rejections, state transitions, and IPv4/IPv6 normalization. |
+| A12, A15 | The same suite holds 32 admitted ingest connections and verifies that excess ingest returns 503. With one configured reserve, every concurrent readiness probe must respond within 1.5 seconds while four existing clients keep sending authenticated logs. The admission callback must observe all 65 successful requests. |
+| A13–A14 | [Linux deployment check](../tools/check_deployment.mbtx) records the Docker socket peer, enables explicit lists, verifies private liveness and readiness and three-signal delivery, and confirms both health endpoints stay private at the Nginx/TLS proxy. Its Actions artifact carries the tested revision and synthetic peer. |
 | Demonstration | [Secured quickstart](../examples/access-control-demo/run.mbtx) runs a separate Collector and verifies authorized JSONL delivery and rejection of swapped credentials. |
+
+At `8fdc394`, all integration tests passed on [Windows (38) and Linux (39)](https://github.com/miik-su/MoonTelemetry/actions/runs/47343644309).
+Docker, Nginx/TLS and collector shutdown passed on [the Linux deployment run](https://github.com/miik-su/MoonTelemetry/actions/runs/47343644198).
+The additional probe-under-ingest and delivery assertions run on [the access-control branch](https://github.com/miik-su/MoonTelemetry/actions?query=branch%3Acodex%2Facceptance-access-control).

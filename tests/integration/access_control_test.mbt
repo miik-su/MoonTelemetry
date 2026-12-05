@@ -94,13 +94,26 @@ async test "readiness responds while all 32 admitted ingest connections are held
     let excess = @http.Client(url)
     defer excess.close()
     assert_eq(access_post(excess, "logs", "ingest-key"), 503)
-    @async.with_timeout(1500, async fn() {
-      let probe = @http.Client(url)
-      defer probe.close()
-      assert_eq(access_health(probe, "/health/ready", "health-key"), 200)
+    @async.with_task_group(async fn(parallel) {
+      for writer in writers[:4] {
+        parallel.spawn_bg(async fn() {
+          for _ in 0..<8 {
+            assert_eq(access_post(writer, "logs", "ingest-key"), 200)
+            @async.sleep(20)
+          }
+        })
+      }
+      for _ in 0..<8 {
+        @async.with_timeout(1500, async fn() {
+          let probe = @http.Client(url)
+          defer probe.close()
+          assert_eq(access_health(probe, "/health/ready", "health-key"), 200)
+        })
+        @async.sleep(20)
+      }
     })
     assert_eq(access_post(writers[0], "logs", "ingest-key"), 200)
-    assert_eq(admitted, 33)
+    assert_eq(admitted, 65)
     task.cancel()
   })
 }
