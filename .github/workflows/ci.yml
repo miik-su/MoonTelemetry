@@ -36,6 +36,7 @@ jobs:
       - run: moon test --target native -p pipeline
       - run: moon test --target native -p extensions/memory
       - run: moon test --target native -p core/data
+      - run: moon test --target native -p core/httpdate
       - run: moon test --target native -p processor
       - run: moon test --target native -p config
       - run: moon test --target native -p exporter
