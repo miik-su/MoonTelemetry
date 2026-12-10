@@ -14,6 +14,12 @@ test "OTLP retries only retryable statuses and delay is capped" {
   for code in [429, 502, 503, 504] {
     assert_true(@exporter.retryable(code))
   }
+  for
+    date in [
+      "Sun, 06 Nov 1994 08:49:37 GMT", "Sunday, 06-Nov-94 08:49:37 GMT", "Sun Nov  6 08:49:37 1994",
+    ] {
+    assert_eq(@exporter.retry_after(date, now_ms=784111775000L), 2000)
+  }
   for code in [200, 400, 401, 404, 500, 501] {
     assert_false(@exporter.retryable(code))
   }

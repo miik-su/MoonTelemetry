@@ -1,4 +1,65 @@
 ///|
+#cfg(not(platform="windows"))
+async test "telemetry files stay private and an existing broad mode is rejected" {
+  let dir = @fs.tmpdir(prefix="moontelemetry-permissions-")
+  defer @fs.rmdir(dir, recursive=true)
+  let path = dir + "/out.jsonl"
+  let input = @data.decode(
+    Logs,
+    @fs.read_file("tests/fixtures/logs.json").binary(),
+    json=true,
+  )
+  let destination = @exporter.Destination::new(File(path))
+  assert_eq(destination.send(input), 0)
+  @exporter.validate_file_permissions(path)
+  let original = @fs.read_file(path).text()
+  @fs.chmod(path, 0o644)
+  assert_eq(destination.send(input), input.count())
+  assert_eq(@fs.read_file(path).text(), original)
+  assert_true(
+    destination
+    .stats()
+    .stringify()
+    .contains("file_permissions_private_required"),
+  )
+  destination.close()
+}
+
+///|
+async test "JSON expansion is rejected before allocating an oversized output" {
+  let dir = @fs.tmpdir(prefix="moontelemetry-json-budget-")
+  defer @fs.rmdir(dir, recursive=true)
+  let path = dir + "/out.jsonl"
+  let input = @data.from_json(Logs, {
+    "resourceLogs": [
+      {
+        "scopeLogs": [
+          {
+            "logRecords": [
+              {
+                "body": {
+                  "stringValue": Json::string(String::make(1024, '\u0001')),
+                },
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  })
+  let base = input.wire_size()
+  let budget = @component.MemoryBudget::new(base * 17L + 1024L + 12000L)
+  let destination = @exporter.Destination::new(File(path), budget~)
+  assert_eq(destination.send(input), input.count())
+  assert_eq(budget.used(), 0L)
+  assert_false(@fs.exists(path))
+  assert_true(
+    destination.stats().stringify().contains("global_export_budget_exhausted"),
+  )
+  destination.close()
+}
+
+///|
 async test "file rotation enforces byte and retention limits" {
   let dir = @fs.tmpdir(prefix="moontelemetry-rotation-")
   defer @fs.rmdir(dir, recursive=true)

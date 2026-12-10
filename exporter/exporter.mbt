@@ -85,7 +85,7 @@ pub async fn read_bounded(reader : &@io.Reader, max_bytes : Int32) -> Bytes {
         if chunk.length() > max_bytes - out.length() {
           raise InvalidResponse
         }
-        out.write_bytes(chunk)
+        out.write_bytesview(chunk[:])
       }
     }
   }
@@ -97,6 +97,7 @@ async fn send_once(
   destination : Destination,
   endpoint : String,
   input : @data.Envelope,
+  body : Bytes,
   json : Bool,
   timeout_ms : Int32,
 ) -> Int32 {
@@ -110,7 +111,6 @@ async fn send_once(
         client
       }
     }
-    let body = input.encode(json~)
     let headers = Map::from_array([
       (
         @http.CaseInsensitiveString("Content-Type"),
@@ -193,7 +193,7 @@ pub async fn Destination::send(
       self.failures += 1L
       self.rejected += input.count().to_int64()
       self.last_error = "export_total_timeout"
-      self.last_failure_ms = @async.now()
+      self.last_failure_ms = @env.now().reinterpret_as_int64()
       input.count()
     }
     error => raise error
@@ -213,20 +213,22 @@ async fn Destination::send_serialized(
     raise Permanent(503)
   }
   self.current_error = ""
-  let charge = input.wire_size() +
+  let wire = input.wire_size()
+  let charge = wire +
     (if self.spec is Otlp(..) {
       self.max_response_bytes.to_int64()
     } else {
       0L
     })
-  if self.budget is Some(budget) && !budget.reserve(charge) {
+  let reservation = OutputReservation::{ budget: self.budget, held: 0L, }
+  defer reservation.release()
+  if !reservation.reserve(charge) {
     self.failures += 1L
     self.rejected += input.count().to_int64()
     self.last_error = "global_export_budget_exhausted"
-    self.last_failure_ms = @async.now()
+    self.last_failure_ms = @env.now().reinterpret_as_int64()
     return input.count()
   }
-  defer (if self.budget is Some(budget) { budget.release(charge) })
   let rejected = {
     errdefer (if !@async.is_being_cancelled() {
       self.failures += 1L
@@ -236,9 +238,20 @@ async fn Destination::send_serialized(
         Plugin(_) => "plugin_error"
         _ => "export_io_error"
       }
-      self.last_failure_ms = @async.now()
+      self.last_failure_ms = @env.now().reinterpret_as_int64()
     })
-    self.send_locked(input, deadline)
+    let body = self.prepare_body(input, wire, reservation)
+    if !self.current_error.is_empty() {
+      input.count()
+    } else {
+      self.send_locked(input, body, deadline) catch {
+        UnsafeFilePermissions => {
+          self.current_error = "file_permissions_private_required"
+          input.count()
+        }
+        error => raise error
+      }
+    }
   }
   let invalid_count = rejected < 0 || rejected > input.count()
   let rejected = if invalid_count {
@@ -255,7 +268,7 @@ async fn Destination::send_serialized(
     } else {
       self.current_error
     }
-    self.last_failure_ms = @async.now()
+    self.last_failure_ms = @env.now().reinterpret_as_int64()
   } else {
     self.successes += 1L
   }
@@ -266,32 +279,38 @@ async fn Destination::send_serialized(
 async fn Destination::send_locked(
   self : Destination,
   input : @data.Envelope,
+  body : Bytes,
   deadline : Int64,
 ) -> Int32 {
   match self.spec {
     Plugin(destination) => destination.send(input)
     Debug(detailed~) => {
       if detailed {
-        println(input.to_json().stringify())
+        println(@utf8.decode_lossy(body))
       } else {
         println("\{input.signal().path()} records=\{input.count()}")
       }
       0
     }
     File(path) => {
-      let line = input.to_json().stringify() + "\n"
-      @fs.write_file(path, line, append=true, create_mode=OpenOrCreate)
+      append_private(path, body)
       0
     }
     RotatingFile(path~, max_bytes~, max_files~) => {
-      let line = input.to_json().stringify() + "\n"
-      let size = @utf8.encode(line).length().to_int64()
+      let size = body.length().to_int64()
       if size > max_bytes.to_int64() {
         self.current_error = "file_line_too_large"
         return input.count()
       }
       let current = if @fs.exists(path) { @fs.file_size(path) } else { 0L }
       if current > max_bytes.to_int64() - size {
+        validate_file_permissions(path)
+        for i in 1..<max_files {
+          let archive = path + ".\{i}"
+          if @fs.exists(archive) {
+            validate_file_permissions(archive)
+          }
+        }
         for i = max_files - 1; i >= 1; i = i - 1 {
           let old = path + ".\{i}"
           if @fs.exists(old) {
@@ -308,7 +327,7 @@ async fn Destination::send_locked(
           @fs.rename(path, path + ".1", replace=true)
         }
       }
-      @fs.write_file(path, line, append=true, create_mode=OpenOrCreate)
+      append_private(path, body)
       0
     }
     Otlp(endpoint~, json~, timeout_ms~, retries~) =>
@@ -323,6 +342,7 @@ async fn Destination::send_locked(
             self,
             endpoint,
             input,
+            body,
             json,
             timeout_ms.min(remaining.to_int()),
           )
@@ -416,14 +436,20 @@ fn Destination::reset_client(self : Destination) -> Unit {
 }
 
 ///|
-pub fn retry_after(value : String, now_ms~ : Int64 = @async.now()) -> Int32 {
+pub fn retry_after(
+  value : String,
+  now_ms~ : Int64 = @env.now().reinterpret_as_int64(),
+) -> Int32 {
   let mut seconds = 0
   if value.is_empty() {
     return 0
   }
   for c in value {
     if c < '0' || c > '9' {
-      return date_delay(value, now_ms)
+      return match @httpdate.parse(value, now_ms~) {
+        Some(timestamp) => (timestamp - now_ms).max(0L).min(3600000L).to_int()
+        None => 0
+      }
     }
     seconds = (seconds * 10 + c.to_int() - 48).min(3600)
   }

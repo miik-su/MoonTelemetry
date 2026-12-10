@@ -32,6 +32,12 @@ pub async fn Runtime::preflight(self : Runtime) -> Unit {
               "existing exporter file exceeds rotation limit: " + id,
             )
           }
+          @exporter.validate_file_permissions(path) catch {
+            _ =>
+              raise @component.Configuration(
+                "exporter file permissions are not private: " + id,
+              )
+          }
         }
         let canonical = @config.file_path(parent + "/" + name)
         if paths.contains(canonical) {

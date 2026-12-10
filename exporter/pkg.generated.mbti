@@ -21,6 +21,8 @@ pub fn retry_delay(Int32) -> Int32
 
 pub fn retryable(Int32) -> Bool
 
+pub async fn validate_file_permissions(String) -> Unit
+
 // Errors
 #derive(@debug.Debug)
 pub(all) suberror ExportError {

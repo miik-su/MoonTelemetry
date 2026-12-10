@@ -235,7 +235,10 @@ async fn main {
     let _ = compose(compose_file, ["stop", "--timeout", "15"])
     let logs = compose(compose_file, ["logs", "--no-color"])
     assert_true(logs.contains("MoonTelemetry stopped:"))
-    let delivered = @fs.read_file(data + "/telemetry.jsonl").text()
+    let output = data + "/telemetry.jsonl"
+    assert_eq(checked("stat", ["-c", "%a", output]), "600")
+    // The non-root container UID owns this synthetic 0600 file.
+    let delivered = checked("sudo", ["cat", output])
     assert_true(delivered.contains("[REDACTED]"))
     assert_false(delivered.contains("synthetic-private"))
     for field in ["resourceLogs", "resourceMetrics", "resourceSpans"] {

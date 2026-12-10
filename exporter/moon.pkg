@@ -1,5 +1,6 @@
 import {
   "miik-su/moontelemetry/core/component",
+  "miik-su/moontelemetry/core/httpdate",
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
   "moonbitlang/core/debug",
@@ -11,3 +12,7 @@ import {
   "miik-su/moontelemetry/core/data",
   "miik-su/moontelemetry/config",
 }
+
+options(
+  "native-stub": [ "private_file.c" ],
+)
