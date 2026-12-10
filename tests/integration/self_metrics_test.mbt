@@ -109,6 +109,9 @@ async test "self metrics send typed cumulative counters and gauges over both OTL
       assert_eq(sum.get("aggregationTemporality"), Some(Json::number(2)))
       assert_eq(sum.get("isMonotonic"), Some(Json::boolean(true)))
       assert_eq(point.get("asInt"), Some(Json::string("1")))
+      let now_ns = @env.now().reinterpret_as_int64() * 1000000L
+      assert_true(start >= (now_ns - 60000000000L).to_string())
+      assert_true(time <= (now_ns + 1000000000L).to_string())
       assert_true(time > start)
       times.push((start, time))
       guard metric_by_name(sample, "memory.logical_used") is Object(memory) &&

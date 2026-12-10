@@ -124,6 +124,8 @@ pub fn Batch::flush(self : Batch) -> @data.Envelope? raise {
 ///|
 pub fn admit(input : @data.Envelope, max_bytes : Int32) -> Unit raise {
   guard max_bytes > 0 && input.encode(json=false).length() <= max_bytes else {
-    raise @component.Backpressure("memory_limiter request byte budget exceeded")
+    raise @component.Backpressure(
+      "payload_size_guard pipeline byte limit exceeded",
+    )
   }
 }

@@ -163,13 +163,6 @@ pub fn Runtime::submit(
   if routes.is_empty() {
     raise @component.NotConfigured
   }
-  for r in routes {
-    for p in r.spec.processors {
-      if p is Memory(limit) {
-        @processor.admit(input, limit)
-      }
-    }
-  }
   let packet = @pipeline.Packet::new(input)
   if self.config.delivery_policy == "reject_on_overload" &&
     routes.any(r => r.outputs.any(pair => !pair.0.can_accept(packet))) {
@@ -341,7 +334,7 @@ async fn process_loop(runtime : Runtime, route : Route) -> Unit {
           _ => {
             route.last_failure_component = failed_component
             route.last_failure_class = error_class
-            route.last_failure_ms = @async.now()
+            route.last_failure_ms = @env.now().reinterpret_as_int64()
             route.dropped += packet.count().to_int64()
             route.input.finish(rejected=packet.count())
           }
@@ -470,7 +463,7 @@ async fn Runtime::run_inner(self : Runtime, stop_after_ms? : Int32) -> Unit {
     )
   }
   let failure : Error? = try {
-    let started = @async.now()
+    let started = @env.now().reinterpret_as_int64()
     let _ = @async.handle_cancellation(async fn() {
       let serve_all = async fn() {
         @async.with_task_group(group => {

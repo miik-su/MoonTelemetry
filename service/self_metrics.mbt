@@ -153,7 +153,7 @@ async fn export_self_metrics(
   for ;; {
     @async.sleep(metrics.spec.interval_ms)
     // Keep cumulative points ordered even if the wall clock moves backwards.
-    last_sampled = @async.now().max(last_sampled + 1L)
+    last_sampled = @env.now().reinterpret_as_int64().max(last_sampled + 1L)
     let snapshot = runtime.self_metrics_snapshot(
       metrics.spec.instance_id,
       started,
