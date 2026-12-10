@@ -47,6 +47,26 @@ fn filter_value(value : Json) -> Json raise {
 }
 
 ///|
+pub fn checked_legacy_filter(key : String, value : Json) -> Transform raise {
+  DropRecordIfAttributeEquals(key, filter_value(value))
+}
+
+///|
+fn Rule::requires_logs(self : Rule) -> Bool {
+  match self {
+    Severity(_, _) => true
+    All(rules) | Any(rules) => rules.any(rule => rule.requires_logs())
+    Not(rule) => rule.requires_logs()
+    _ => false
+  }
+}
+
+///|
+pub fn Filter::supports(self : Filter, signal : @data.Signal) -> Bool {
+  signal == Logs || !self.rule.requires_logs()
+}
+
+///|
 fn parse_rule(value : Json, depth : Int32, nodes : Array[Int32]) -> Rule raise {
   guard depth <= 8 && nodes[0] < 64 else {
     raise @component.Configuration("filter exceeds depth 8 or 64 nodes")

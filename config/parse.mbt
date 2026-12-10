@@ -236,9 +236,7 @@ fn processor_spec(
       if key.is_empty() || !m.contains("equals") {
         error(p, "key and equals required")
       }
-      Transform(
-        @processor.DropRecordIfAttributeEquals(key, m.get("equals").unwrap()),
-      )
+      Transform(@processor.checked_legacy_filter(key, m.get("equals").unwrap()))
     }
     _ => Plugin(factories.processor(component_type(id), j))
   }
@@ -451,6 +449,14 @@ pub fn parse(
         p, "health_token required when enabling health on a non-loopback listener",
       )
     }
+    if receiver.health_enabled &&
+      !receiver.health_token.is_empty() &&
+      receiver.health_token == receiver.auth_token &&
+      !["127.0.0.1", "::1", "localhost"].contains(host.to_lower()) {
+      error(
+        p, "non-loopback listeners require distinct ingest and health tokens",
+      )
+    }
   }
   for id, j in object(root.get("processors").unwrap_or({}), "processors") {
     if !used_processors.contains(id) {
@@ -590,6 +596,10 @@ pub fn parse(
           if spec is Batch(..) && i != ps.length() - 1 {
             error(p, "batch must be last")
           }
+          if spec is Transform(@processor.DropMatching(filter)) &&
+            !filter.supports(signal) {
+            error(p, "severityNumber filter requires a logs pipeline")
+          }
           specs.push(spec)
         }
         None => error(p, "unknown processor " + id)
@@ -602,7 +612,7 @@ pub fn parse(
       processors: specs,
       processor_ids: ps,
       exporters: es,
-      routing: parse_routing(m.get("routing"), es, p + ".routing"),
+      routing: parse_routing(m.get("routing"), es, signal, p + ".routing"),
     })
   }
   if pipelines.is_empty() {

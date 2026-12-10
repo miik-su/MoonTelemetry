@@ -10,6 +10,8 @@ import {
 // Values
 pub fn admit(@data.Envelope, Int32) -> Unit raise
 
+pub fn checked_legacy_filter(String, @json.Json) -> Transform raise
+
 pub fn select_records(@data.Signal, @json.Json, Array[Filter], fallback_unless? : Array[Filter]) -> @data.Envelope raise
 
 // Errors
@@ -43,6 +45,7 @@ pub struct Filter {
 }
 pub fn Filter::parse(@json.Json) -> Self raise
 pub fn Filter::process(Self, @data.Envelope) -> @data.Envelope raise
+pub fn Filter::supports(Self, @data.Signal) -> Bool
 
 pub(all) enum Transform {
   Redact(Array[String], body~ : Bool)

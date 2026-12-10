@@ -2,6 +2,7 @@
 fn parse_routing(
   value : Json?,
   exporters : Array[String],
+  signal : @data.Signal,
   path : String,
 ) -> RoutingSpec? raise {
   guard value is Some(value) else { return None }
@@ -36,6 +37,11 @@ fn parse_routing(
         raise @component.Configuration(
           entry_path + ": invalid filter condition",
         )
+    }
+    if !filter.supports(signal) {
+      error(
+        entry_path, "severityNumber routing condition requires a logs pipeline",
+      )
     }
     rules.push((target, filter))
   }

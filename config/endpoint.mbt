@@ -17,7 +17,8 @@ pub fn endpoint(value : String) -> Endpoint raise {
     }
   }
   let parts = value.split("://").collect()
-  if parts.length() != 2 || !(parts[0] == "http" || parts[0] == "https") {
+  let scheme = parts[0].to_owned().to_lower()
+  if parts.length() != 2 || !(scheme == "http" || scheme == "https") {
     error("endpoint", "HTTP(S) scheme required")
   }
   if value.contains("@") || value.contains("?") || value.contains("#") {
@@ -110,5 +111,5 @@ pub fn endpoint(value : String) -> Endpoint raise {
   } else {
     path
   }
-  { origin: parts[0].to_owned() + "://" + authority, base_path: path, }
+  { origin: scheme + "://" + authority, base_path: path, }
 }
