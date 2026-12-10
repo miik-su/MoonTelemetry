@@ -8,6 +8,7 @@ pub(all) enum Action {
 
 ///|
 pub(all) enum Transform {
+  // Compatibility constructor. Prefer Redaction for new callers.
   Redact(Array[String], body~ : Bool)
   Redaction(
     keys~ : Array[String],
@@ -17,6 +18,7 @@ pub(all) enum Transform {
   )
   Attributes(Array[Action])
   Resource(Array[Action])
+  // Compatibility constructor. This drops records, not attribute fields.
   DropAttribute(String, Json)
   DropRecordIfAttributeEquals(String, Json)
   DropMatching(Filter)
@@ -82,9 +84,7 @@ fn walk(
             let records = k == "logRecords" || k == "spans" || k == "dataPoints"
             let a = a.filter(v => {
               !(records &&
-              transform
-              is (DropAttribute(key, expected)
-              | DropRecordIfAttributeEquals(key, expected)) &&
+              transform is DropRecordIfAttributeEquals(key, expected) &&
               v is Object(fields) &&
               matches(
                 fields.get("attributes").unwrap_or(Json::array([])),
@@ -133,11 +133,13 @@ pub fn Transform::process(
   self : Transform,
   input : @data.Envelope,
 ) -> @data.Envelope raise {
+  let self = match self {
+    Redact(keys, body~) => Redaction(keys~, allowlist=None, remove=false, body~)
+    DropAttribute(key, expected) => DropRecordIfAttributeEquals(key, expected)
+    transform => transform
+  }
   if self is DropMatching(filter) {
     return filter.process(input)
-  }
-  if self is Redact(keys, body~) {
-    return @data.from_json(input.signal(), redact(input.to_json(), keys, body))
   }
   if self is Redaction(keys~, allowlist~, remove~, body~) {
     return @data.from_json(

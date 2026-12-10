@@ -21,7 +21,12 @@ test "redaction covers resource scope log body and nested AnyValue" {
       },
     ],
   })
-  let result = @processor.Transform::Redact(["password", "token"], body=true)
+  let result = @processor.Transform::Redaction(
+      keys=["password", "token"],
+      allowlist=None,
+      remove=false,
+      body=true,
+    )
     .process(input)
     .to_json()
     .stringify()

@@ -12,7 +12,7 @@ test "ordered transforms are isolated and resource is created" {
   let add = @processor.Transform::Attributes([
     Upsert("private", { "stringValue": "secret" }),
   ])
-  let drop = @processor.Transform::DropAttribute("private", {
+  let drop = @processor.Transform::DropRecordIfAttributeEquals("private", {
     "stringValue": "secret",
   })
   assert_eq(drop.process(add.process(input)).count(), 0)
