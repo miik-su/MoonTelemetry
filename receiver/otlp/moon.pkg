@@ -1,6 +1,7 @@
 import {
   "moonbitlang/async/socket",
   "moonbitlang/core/debug",
+  "moonbitlang/core/env",
   "moonbitlang/async",
   "moonbitlang/async/http",
   "moonbitlang/async/io",
@@ -10,5 +11,6 @@ import {
   "moonbitlang/protobuf",
   "miik-su/moontelemetry/core/data",
   "miik-su/moontelemetry/core/component",
+  "miik-su/moontelemetry/core/httpdate",
   "miik-su/moontelemetry/config",
 }

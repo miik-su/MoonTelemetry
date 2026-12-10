@@ -12,6 +12,39 @@ pub struct ReceiverStats {
 }
 
 ///|
+priv struct RequestAttempt {
+  stats : ReceiverStats
+  mut counted : Bool
+  mut finished : Bool
+}
+
+///|
+fn RequestAttempt::count(self : RequestAttempt) -> Unit {
+  if !self.counted {
+    self.counted = true
+    self.stats.requests += 1L
+  }
+}
+
+///|
+fn RequestAttempt::finish(self : RequestAttempt, status : Int32) -> Unit {
+  if self.finished {
+    return
+  }
+  self.count()
+  self.finished = true
+  if status == 200 {
+    self.stats.successes += 1L
+  } else {
+    self.stats.rejected += 1L
+    self.stats.last_status = status
+    if status == 408 {
+      self.stats.timeouts += 1L
+    }
+  }
+}
+
+///|
 pub fn ReceiverStats::new() -> ReceiverStats {
   {
     requests: 0L,

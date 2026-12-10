@@ -62,6 +62,19 @@ fn token_equal(a : String, b : String) -> Bool {
 }
 
 ///|
+fn bearer_matches(header : String, token : String) -> Bool {
+  guard header.find(" ") is Some(separator) &&
+    header[:separator].to_owned().to_lower() == "bearer" else {
+    return false
+  }
+  let mut offset = separator + 1
+  while offset < header.length() && header[offset] == ' ' {
+    offset += 1
+  }
+  token_equal(header[offset:].to_owned(), token)
+}
+
+///|
 fn trace_denial(
   cfg : @config.ReceiverSpec,
   stats : ReceiverStats,

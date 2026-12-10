@@ -54,7 +54,7 @@ async fn read_reserved(
         if chunk.length() > limit - b.length() {
           raise TooLarge
         }
-        b.write_bytes(chunk)
+        b.write_bytesview(chunk[:])
       }
     }
   }
@@ -82,11 +82,10 @@ async fn decompress_reserved(
   let output = @buffer.Buffer()
   for _ in 0..<16 {
     let decoder = @gzip.Decoder(input)
-    output.write_bytes(
-      read_reserved(decoder, limit - output.length(), 10000, target => {
-        reserve(output.length() + target)
-      }),
-    )
+    let expanded = read_reserved(decoder, limit - output.length(), 10000, target => {
+      reserve(output.length() + target)
+    })
+    output.write_bytesview(expanded[:])
     match input.read_some(max_len=1) {
       None => return output.to_bytes()
       Some(first) => {
@@ -110,6 +109,7 @@ async fn respond(
   body : Bytes,
   json : Bool,
   close~ : Bool = false,
+  allowed? : String,
 ) -> Unit {
   let headers = Map::from_array([
     (
@@ -121,6 +121,15 @@ async fn respond(
       },
     ),
   ])
+  headers[@http.CaseInsensitiveString("Date")] = @httpdate.format(
+    @env.now().reinterpret_as_int64(),
+  )
+  if code == 401 {
+    headers[@http.CaseInsensitiveString("WWW-Authenticate")] = "Bearer"
+  }
+  if allowed is Some(methods) {
+    headers[@http.CaseInsensitiveString("Allow")] = methods
+  }
   if close {
     headers[@http.CaseInsensitiveString("Connection")] = "close"
   }
@@ -144,19 +153,16 @@ async fn send_failure(
   code : Int32,
   message : String,
   json : Bool,
-  stats : ReceiverStats,
+  attempt : RequestAttempt,
+  allowed? : String,
 ) -> Unit {
-  stats.rejected += 1L
-  stats.last_status = code
-  if code == 408 {
-    stats.timeouts += 1L
-  }
+  attempt.finish(code)
   let status = match code {
     400 => 3
     401 => 16
     403 => 7
     404 => 5
-    405 | 415 => 12
+    405 | 415 | 417 => 12
     408 => 4
     413 => 8
     500 => 13
@@ -177,13 +183,14 @@ async fn send_failure(
   } else {
     b.to_bytes()
   }
-  respond(conn, code, body, json, close=true)
+  respond(conn, code, body, json, close=true, allowed?)
   conn.close()
 }
 
 ///|
 async fn handle(
   conn : @http.ServerConnection,
+  peer : @socket.Addr,
   cfg : @config.ReceiverSpec,
   policy : AccessPolicy,
   admit_ingest : () -> Bool,
@@ -192,17 +199,29 @@ async fn handle(
   budget : @component.MemoryBudget,
   requests : @component.MemoryBudget,
   limits : @data.Limits,
-  stats : ReceiverStats,
+  attempt : RequestAttempt,
 ) -> Unit {
+  let stats = attempt.stats
   let failure = async fn(conn, code, message, json) {
-    send_failure(conn, code, message, json, stats)
+    send_failure(conn, code, message, json, attempt)
   }
   let request = @async.with_timeout(cfg.header_timeout_ms, async fn() {
     conn.read_request()
-  })
-  stats.requests += 1L
-  let health_request = request.meth == Get &&
-    ["/health", "/health/live", "/health/ready"].contains(request.path)
+  }) catch {
+    @async.TimeoutError => {
+      @async.with_timeout(250, async fn() {
+        failure(conn, 408, "request header timeout", true)
+      }) catch {
+        _ => ()
+      }
+      return
+    }
+    error => raise error
+  }
+  attempt.count()
+  let health_request = ["/health", "/health/live", "/health/ready"].contains(
+    request.path,
+  )
   if health_request {
     stats.health_requests += 1L
   }
@@ -215,7 +234,6 @@ async fn handle(
   } else {
     true
   }
-  let peer = conn.client_addr()
   if !policy.allows(peer, health=health_request) {
     trace_denial(cfg, stats, peer, 403, health=health_request)
     failure(conn, 403, "source not allowed", error_json)
@@ -226,11 +244,15 @@ async fn handle(
       failure(conn, 404, "not found", true)
       return
     }
+    if request.meth != Get {
+      send_failure(conn, 405, "GET required", true, attempt, allowed="GET")
+      return
+    }
     if !cfg.health_token.is_empty() {
       let supplied = request.headers
         .get(@http.CaseInsensitiveString("Authorization"))
         .unwrap_or("")
-      if !token_equal(supplied, "Bearer " + cfg.health_token) {
+      if !bearer_matches(supplied, cfg.health_token) {
         trace_denial(cfg, stats, peer, 401, health=true)
         failure(conn, 401, "authentication required", true)
         return
@@ -243,12 +265,9 @@ async fn handle(
     // Return probe capacity immediately when a reserve is configured.
     let close = cfg.health_connection_reserve > 0
     respond(conn, code, @utf8.encode(snapshot.stringify()), true, close~)
+    attempt.finish(code)
     if code == 200 {
-      stats.successes += 1L
       stats.health_successes += 1L
-    } else {
-      stats.rejected += 1L
-      stats.last_status = code
     }
     if close {
       conn.close()
@@ -265,6 +284,17 @@ async fn handle(
   let content_type = request.headers
     .get(@http.CaseInsensitiveString("Content-Type"))
     .unwrap_or("")
+  if request.meth != Post {
+    send_failure(
+      conn,
+      405,
+      "POST required",
+      error_json,
+      attempt,
+      allowed="POST",
+    )
+    return
+  }
   let json = match json_encoding(content_type) {
     Some(b) => b
     None => {
@@ -272,16 +302,12 @@ async fn handle(
       return
     }
   }
-  if request.meth != Post {
-    failure(conn, 405, "POST required", json)
-    return
-  }
   if !cfg.auth_token.is_empty() &&
-    !token_equal(
+    !bearer_matches(
       request.headers
       .get(@http.CaseInsensitiveString("Authorization"))
       .unwrap_or(""),
-      "Bearer " + cfg.auth_token,
+      cfg.auth_token,
     ) {
     trace_denial(cfg, stats, peer, 401, health=false)
     failure(conn, 401, "authentication required", json)
@@ -298,6 +324,30 @@ async fn handle(
   if !admit_ingest() {
     failure(conn, 503, "ingest connection limit reached", json)
     return
+  }
+  if request.headers.get(@http.CaseInsensitiveString("Expect"))
+    is Some(expectation) {
+    if expectation.trim().to_owned().to_lower() != "100-continue" {
+      failure(conn, 417, "unsupported expectation", json)
+      return
+    }
+    if request.headers.get(@http.CaseInsensitiveString("Content-Length"))
+      is Some(length) {
+      let mut bytes = 0L
+      for digit in length.trim() {
+        if digit < '0' || digit > '9' {
+          break
+        }
+        bytes = bytes * 10L + (digit.to_int() - 48).to_int64()
+        if bytes > cfg.max_body_bytes.to_int64() {
+          failure(conn, 413, "request body too large", json)
+          return
+        }
+      }
+    }
+    conn.send_response(100, "Continue")
+    conn.end_response()
+    conn.flush()
   }
   // Charge each phase before growth rather than reserving the maximum body.
   let memory = RequestMemory::{ global: budget, requests, held: 0L, }
@@ -386,7 +436,7 @@ async fn handle(
     ),
     json,
   )
-  stats.successes += 1L
+  attempt.finish(200)
   if request.headers
     .get(@http.CaseInsensitiveString("Connection"))
     .unwrap_or("")
@@ -415,7 +465,9 @@ pub async fn serve(
   @async.with_task_group(async fn(group) {
     for ;; {
       permits.acquire()
-      let (conn, _) = {
+      // The second return value is the remote peer. In async 0.22.5 the
+      // wrapped TCP address on an accepted connection is the local listener.
+      let (conn, peer) = {
         errdefer permits.release()
         server.accept()
       }
@@ -435,16 +487,19 @@ pub async fn serve(
         defer (if ingest_slot { ingest_permits.release() })
         defer conn.close()
         for ;; {
+          let attempt : RequestAttempt = {
+            stats,
+            counted: false,
+            finished: false,
+          }
           @async.with_timeout(cfg.timeout_ms, async fn() {
             handle(
-              conn, cfg, policy, admit_ingest, consume, health, budget, requests,
-              limits, stats,
+              conn, peer, cfg, policy, admit_ingest, consume, health, budget, requests,
+              limits, attempt,
             )
           }) catch {
             @async.TimeoutError => {
-              stats.timeouts += 1L
-              stats.rejected += 1L
-              stats.last_status = 408
+              attempt.finish(408)
               break
             }
             _ => break

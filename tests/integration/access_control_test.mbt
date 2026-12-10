@@ -179,6 +179,30 @@ async test "mapped allowlist admits IPv4 OTLP signals and authenticated readines
 }
 
 ///|
+async test "IPv4 client on a dual-stack listener matches the literal IPv4 allowlist" {
+  let server = @http.Server(@socket.Addr::parse("[::]:0"), dual_stack=true)
+  defer server.close()
+  let cfg = access_config({
+    "host": "::",
+    "allowed_ips": ["127.0.0.1"],
+    "health_enabled": true,
+    "auth_token": "ingest-key",
+    "health_token": "health-key",
+  })
+  let url = "http://127.0.0.1:\{server.addr.port()}"
+  @async.with_task_group(async fn(group) {
+    let task = group.spawn(async fn() {
+      @otlp.serve(server, cfg.receivers["otlp"], _ => 0)
+    })
+    defer task.cancel()
+    let client = @http.Client(url)
+    defer client.close()
+    assert_eq(access_post(client, "logs", "ingest-key"), 200)
+    assert_eq(access_health(client, "/health/ready", "health-key"), 200)
+  })
+}
+
+///|
 async fn assert_ipv6_response(
   address : @socket.Addr,
   path : String,
