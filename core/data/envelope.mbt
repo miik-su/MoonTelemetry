@@ -69,29 +69,24 @@ pub fn Envelope::count(self : Envelope) -> Int32 {
       x.resource_spans.fold(init=0, (n, r) => {
         n + r.scope_spans.fold(init=0, (n, s) => n + s.spans.length())
       })
-    Metrics(x) => count_points(x.to_json())
-  }
-}
-
-///|
-fn count_points(j : Json) -> Int32 {
-  match j {
-    Object(m) =>
-      m
-      .iter()
-      .fold(init=0, (n, kv) => {
-        n +
-        (if kv.0 == "dataPoints" {
-          match kv.1 {
-            Array(a) => a.length()
-            _ => 0
+    Metrics(x) => {
+      let mut count = 0
+      for resource in x.resource_metrics {
+        for scope in resource.scope_metrics {
+          for metric in scope.metrics {
+            count += match metric.data {
+              Gauge(points) => points.data_points.length()
+              Sum(points) => points.data_points.length()
+              Histogram(points) => points.data_points.length()
+              ExponentialHistogram(points) => points.data_points.length()
+              Summary(points) => points.data_points.length()
+              NotSet => 0
+            }
           }
-        } else {
-          count_points(kv.1)
-        })
-      })
-    Array(a) => a.fold(init=0, (n, v) => n + count_points(v))
-    _ => 0
+        }
+      }
+      count
+    }
   }
 }
 
@@ -123,12 +118,7 @@ pub fn decode(
     validate_json_text(text, limits)
     return from_json(
       signal,
-      @json.parse(
-        text,
-        max_nesting_depth=limits.max_nesting_depth,
-        reject_duplicate_keys=true,
-        preserve_number_repr=true,
-      ),
+      @json.parse(text, reject_duplicate_keys=true, preserve_number_repr=true),
       limits~,
     )
   }

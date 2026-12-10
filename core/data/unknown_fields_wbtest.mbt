@@ -28,16 +28,18 @@ test "ordinary protobuf relay loses unknown root and nested fields without proce
   let nested_marker = b"NOV13_UNKNOWN_LOG_FIELD"
   let root_marker = b"NOV13_UNKNOWN_ROOT_FIELD"
   let record = @buffer.Buffer()
-  record.write_bytes(tagged_message(42U, tagged_message(10U, b"known body")))
-  record.write_bytes(tagged_message(1018U, nested_marker))
+  let body = tagged_message(42U, tagged_message(10U, b"known body"))
+  record.write_bytesview(body[:])
+  let nested_unknown = tagged_message(1018U, nested_marker)
+  record.write_bytesview(nested_unknown[:])
   let payload = @buffer.Buffer()
-  payload.write_bytes(
-    tagged_message(
-      10U,
-      tagged_message(18U, tagged_message(18U, record.to_bytes())),
-    ),
+  let resource = tagged_message(
+    10U,
+    tagged_message(18U, tagged_message(18U, record.to_bytes())),
   )
-  payload.write_bytes(tagged_message(1018U, root_marker))
+  payload.write_bytesview(resource[:])
+  let root_unknown = tagged_message(1018U, root_marker)
+  payload.write_bytesview(root_unknown[:])
   let input = payload.to_bytes()
   assert_true(has_bytes(input, nested_marker))
   assert_true(has_bytes(input, root_marker))

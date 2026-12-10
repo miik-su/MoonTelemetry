@@ -125,8 +125,9 @@ async fn differential(reference : String) -> Json {
   )
   let raw_point = b"\x21\x01\x00\x00\x00\x00\x00\x00\x00\x31\x01\x00\x00\x00\x00\x00\x00\x00"
   let histogram = @buffer.Buffer()
-  histogram.write_bytes(wrap(10U, raw_point))
-  histogram.write_bytes(b"\x10\x02")
+  let wrapped = wrap(10U, raw_point)
+  histogram.write_bytesview(wrapped[:])
+  histogram.write_bytesview(b"\x10\x02"[:])
   let unpacked = wrap(
     10U,
     wrap(18U, wrap(18U, wrap(74U, histogram.to_bytes()))),

@@ -10,6 +10,15 @@ fn enum_limit(name : String) -> Int32 {
 }
 
 ///|
+fn enum_int32(value : UInt64) -> Int32 raise DataError {
+  let signed = value.reinterpret_as_int64()
+  guard signed >= -2147483648L && signed <= 2147483647L else {
+    raise Invalid("protobuf enum exceeds signed int32 range")
+  }
+  signed.to_int()
+}
+
+///|
 // A descriptor-driven fallback retains future enum numbers that the pinned
 // generated enum types cannot represent. Known payloads keep generated models.
 fn wire_json(bytes : BytesView, kind : String) -> Json raise {
@@ -57,7 +66,7 @@ fn wire_json(bytes : BytesView, kind : String) -> Json raise {
         "uint" =>
           Json::number(
             if enum_limit(f.name) >= 0 {
-              @protobuf.read_int32(r).to_double()
+              enum_int32(@protobuf.read_uint64(r)).to_double()
             } else {
               @protobuf.read_uint32(r).to_double()
             },
@@ -152,7 +161,8 @@ pub fn merge_future(signal : Signal, items : Array[Envelope]) -> Envelope raise 
   let resources = []
   let bytes = @buffer.Buffer()
   for item in items {
-    bytes.write_bytes(item.encode(json=false))
+    let encoded = item.encode(json=false)
+    bytes.write_bytesview(encoded[:])
     if item.to_json() is Object(m) && m.get(key) is Some(Array(a)) {
       resources.append(a)
     }

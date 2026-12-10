@@ -59,7 +59,6 @@ pub fn rejected(signal : Signal, body : Bytes, json~ : Bool) -> Int64 raise {
     validate_json_text(text, Limits::default())
     let j = @json.parse(
       text,
-      max_nesting_depth=64,
       reject_duplicate_keys=true,
       preserve_number_repr=true,
     )

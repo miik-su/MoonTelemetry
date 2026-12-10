@@ -34,7 +34,8 @@ fn normalize_wire(
       enum_limit(f.name) >= 0 &&
       fields_seen.length() > 1 {
       let (value, _) = varint(bytes, pos)
-      if value > enum_limit(f.name).to_uint64() {
+      let value = enum_int32(value)
+      if value < 0 || value > enum_limit(f.name) {
         fields_seen[1] += 1
       }
     }
@@ -77,7 +78,7 @@ fn normalize_wire(
       @protobuf.write_uint32(b, ((number << 3) + 2).reinterpret_as_uint())
       @protobuf.write_bytes(b, bytes[content_start:end].to_owned())
     } else {
-      b.write_bytes(bytes[start:end])
+      b.write_bytesview(bytes[start:end])
     }
     pos = end
   }

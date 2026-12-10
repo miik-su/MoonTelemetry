@@ -29,7 +29,8 @@ fn validate_json_text(text : String, limits : Limits) -> Unit raise DataError {
       if c == ',' {
         tokens += 1
       }
-      if depth > limits.max_nesting_depth ||
+      if depth < 0 ||
+        depth > limits.max_nesting_depth ||
         tokens > limits.max_total_fields_per_request {
         raise Invalid("JSON complexity limit exceeded")
       }
