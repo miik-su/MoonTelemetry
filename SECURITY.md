@@ -36,6 +36,8 @@ reporter. This policy does not authorize testing other people's deployments.
 - Keep output directories private. Preflight rejects file/rotation collisions and
   existing symlink outputs, but cannot prevent a hostile local user replacing
   directories after validation. It is not a filesystem sandbox.
+  POSIX telemetry files are created with mode 0600, and files with group or
+  other permissions are refused. Windows uses the parent directory's ACL.
 - Redaction must run before detailed debug/file/remote exporters. Masking selected
   keys does not guarantee arbitrary free-text bodies contain no secrets.
 - Logical budgets are not RSS limits. Observe RSS and set deployment-level memory,

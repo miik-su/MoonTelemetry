@@ -27,11 +27,12 @@ in docs/VALIDATION.md.
 | --- | --- |
 | Transport | OTLP/HTTP JSON and protobuf on /v1/logs, /v1/metrics, /v1/traces; persistent connections |
 | Source access | Literal socket peers. IPv4 and IPv4-mapped IPv6 are equivalent; native IPv6 retains its address identity. Hostnames, CIDR and forwarded headers are outside this policy. |
+| HTTP semantics | Bearer schemes are case-insensitive, tokens are case-sensitive. Final responses include Date, 401 includes a Bearer challenge, and 405 includes Allow. Valid OTLP requests can negotiate 100 Continue. |
 | Compression | gzip input, including up to 16 concatenated members; compressed and cumulative expanded sizes bounded |
 | Signals | Logs, traces, Gauge, Sum, Histogram, ExponentialHistogram and Summary |
 | Structure | Resource/scope attributes, events, links, exemplars, correlation IDs and typed AnyValue |
 | Integers | Decimal strings and exact integral JSON numeric/exponent forms for 64-bit fields; fractional or out-of-range values rejected |
-| Enums | Integer JSON enums; unknown positive and negative numbers retained through supported transforms and batching |
+| Enums | Signed 32-bit integer enums. Unknown values within that range are retained through supported transforms and batching; out-of-range protobuf values are rejected. |
 | IDs | Hex JSON / binary protobuf; nonempty IDs require valid length and nonzero contents; spans and links require trace/span IDs |
 | Repeated primitives | Packed and unpacked protobuf input normalized before generated-model decoding |
 | JSON boundaries | Duplicate keys rejected; unknown fields ignored; known null fields treated as absent; oneof identity checked |

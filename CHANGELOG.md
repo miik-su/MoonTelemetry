@@ -6,6 +6,15 @@
 - Add independent health source lists, optional probe connection headroom and
   rate-limited access diagnostics. Existing health source policy is inherited.
 - Add a secured quickstart and dedicated access-control regression coverage.
+- Match the accepted socket's actual peer on dual-stack listeners and honor
+  payload guard order independently in each pipeline.
+- Use Unix timestamps for metrics, failure records and Retry-After dates.
+  Keep rate limits, deadlines and elapsed timing on the monotonic clock.
+- Bound encoded JSON output before allocation, preserve private POSIX file
+  modes, and reuse one encoded request across OTLP retries.
+- Accept case-insensitive Bearer schemes and HTTP(S) endpoint schemes. Validate
+  legacy AnyValue operands and reject log severity conditions on other signals.
+- Return HTTP authentication and method headers and support 100 Continue.
 
 ## 0.1.4
 

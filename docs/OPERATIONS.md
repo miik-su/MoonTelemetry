@@ -30,7 +30,12 @@ Decoded object overhead, allocation behavior and trusted plugins can consume
 additional memory. /health reports RSS independently where supported. Apply
 deployment-level memory/CPU limits and observe actual usage.
 payload_size_guard.max_bytes bounds a payload's serialized size; memory_limiter
-remains a compatibility alias for that processor.
+remains a compatibility alias for that processor. It runs in declared order and
+only drops from its own pipeline. The receiver's limits govern admission before
+fan-out. A receiver acknowledgment can precede a later processor rejection.
+The public `DropAttribute` constructor remains a compatibility alias that drops
+whole records. New code should use `DropRecordIfAttributeEquals`. Use
+`Redaction` in new code in place of the legacy `Redact` constructor.
 
 The limits section can lower max_records_per_request (100,000),
 max_attributes_per_record (256, applied to attribute containers),
@@ -57,6 +62,9 @@ logical budgets, RSS, receiver requests/rejections/timeouts, pipeline filtering,
 processor failures, queue overflow/shutdown losses and per-destination export
 counts, retry attempts and safe error categories. It excludes request bodies
 and credentials. Counters reset on restart.
+The receiver counts a header timeout as one rejected request, including an
+accepted socket that stays idle until the deadline. An EOF before a request or
+timeout does not increment the request counter.
 Destinations also report sendCalls, activeSends and last/total/maxSendDurationMs.
 Durations include lock waiting, attempts and backoff, not only network time;
 calls include cancellations/errors, so they need not equal success plus failure
@@ -121,7 +129,13 @@ decisions, processor errors and shutdown loss have separate counters.
 
 JSONL exporters default to max_bytes: 67108864 and max_files: 5, including the
 current file. Rotation retains numbered archives and removes the oldest. A line
-larger than the size limit fails rather than violating it. Writes are not fsynced.
+larger than the size limit is rejected before constructing the JSONL output.
+The output's encoded bytes are measured before encoding and charged against the
+logical budget in addition to model conversion workspace. New POSIX files use
+0600 and an existing file with group or other permissions is rejected. On
+Windows, use an appropriately restricted parent directory ACL. File appends
+explicitly request data synchronization. Rotation directory entries and
+in-memory queues do not have a crash-persistence guarantee.
 Rotation bounds files managed by that destination, not the entire disk; monitor
 free space and keep output directories private.
 service.file_budget_bytes defaults to 1 GiB and caps the sum of configured
