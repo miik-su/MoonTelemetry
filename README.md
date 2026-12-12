@@ -4,13 +4,13 @@
 
 MoonBit Native 可观测性 Collector：独立接收 Logs、Metrics、Traces，按顺序处理，
 通过独立有界队列转发到 Debug、轮转 JSONL 文件和 OTLP/HTTP 目标。
-已发布版本为 **0.1.4（实验性）**。GitHub 正式版发布于 2026-11-26，Mooncakes 包发布于 2026-11-28。
-`main` 包含发布后的维护改动。安装和源码版本见[发布说明](docs/DISTRIBUTION.md)、
-[正式 Release](https://github.com/miik-su/MoonTelemetry/releases/tag/v0.1.4)和
+本源码版本为 **0.1.5（实验性）**，包含真实对端地址校验、独立健康检查策略和业务出口重试、失败批次指标。
+安装与版本核对见[发布说明](docs/DISTRIBUTION.md)、
+[GitHub 发布记录](https://github.com/miik-su/MoonTelemetry/releases)和
 [`main` 提交记录](https://github.com/miik-su/MoonTelemetry/commits/main/)。
 
 应用使用 SDK 产生遥测，MoonTelemetry 负责独立接收与处理。核心、网络、CLI、
-处理器、测试及维护自动化使用 MoonBit，RSS 观测使用小型原生 C shim。
+处理器、测试及维护自动化使用 MoonBit，RSS 观测及 POSIX 文件类型与权限检查使用小型原生 C 接口。
 协议模型与 async I/O 复用依赖，独立贡献及参考范围见[生态定位](docs/ECOSYSTEM.md)。
 
 ```mermaid

@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.1.5
+
+- Export cumulative business retry attempts and failed batches over OTLP.
+  Shared destinations count once and the self-metrics exporter is excluded.
 
 - Match IP allowlists by canonical socket address, including IPv4-mapped IPv6.
 - Add independent health source lists, optional probe connection headroom and
