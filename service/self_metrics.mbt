@@ -65,6 +65,17 @@ fn Runtime::self_metrics_snapshot(
   let mut overflow_copies = 0L
   let mut shutdown_lost_copies = 0L
   let mut retained_bytes = 0L
+  let mut retry_attempts = 0L
+  let mut failed_batches = 0L
+  // Routes can share a destination. Count it once and exclude the sampler.
+  for destination in self.destinations {
+    if self.self_metrics is Some(metrics) &&
+      destination.id == metrics.spec.exporter {
+      continue
+    }
+    retry_attempts += destination.retries
+    failed_batches += destination.failures
+  }
   for route in self.routes {
     processed += route.processed
     filtered += route.filtered
@@ -91,6 +102,8 @@ fn Runtime::self_metrics_snapshot(
       ("processor.filtered", "{record}", filtered),
       ("processor.failed", "{record}", processor_dropped),
       ("routing.failed_outputs", "{batch}", routing_failures),
+      ("exporter.retry_attempts", "{attempt}", retry_attempts),
+      ("exporter.failed_batches", "{batch}", failed_batches),
       ("output.accepted", "{copy}", accepted_copies),
       ("output.delivered", "{copy}", delivered_copies),
       ("output.rejected", "{copy}", rejected_copies),
