@@ -1,10 +1,24 @@
 # 八月黑客松验收证据索引
 
-核对日期：2026-11-27。适用活动为 2026 MoonBit 国产基础软件生态开源大赛
+原始核对日期：2026-11-27。适用活动为 2026 MoonBit 国产基础软件生态开源大赛
 「8 月黑客松」，依据[活动说明](https://bxup9uklfcb.feishu.cn/wiki/KNrVwEVFziPHiGkQtwhc6w3gndd)第三、六、八、九节。
 本文汇总公开仓库证据，申报承诺和资格以参赛者实际提交的材料与活动方通知为准。
 
-## 交付版本
+## 0.1.5 六项承诺复核
+
+本节对照更新后的申报书，以 [67119c5](https://github.com/miik-su/MoonTelemetry/tree/67119c51d3d2e0d792f4a331c0ba05f2d85d3f57) 为源码基线。
+这是赛后维护记录，不改变早期仓库快照。各平台与版本见 [0.1.5 验证记录](results/0.1.5/README.md)。
+
+| 项目 | 核对内容与证据 |
+| --- | --- |
+| 1. 统一接收 | [三信号与 gzip](../tests/integration/collector_test.mbt)、[JSON 与 Protobuf 互操作](https://github.com/miik-su/MoonTelemetry/actions/runs/48929100123)、[复杂度限制](../core/data/complexity_test.mbt) |
+| 2. 模块化 Pipeline | [多目标隔离](../tests/integration/isolation_test.mbt)、[路由去重与兜底](../tests/integration/routing_test.mbt)、[两种接收策略](../tests/integration/delivery_policy_test.mbt) |
+| 3. 数据处理 | [属性转换](../processor/transform_test.mbt)、[过滤与脱敏次序](../tests/integration/filter_pipeline_test.mbt)、[批处理](../service/runtime_test.mbt)、[自定义处理器](../core/component/plugin_api_test.mbt) |
+| 4. 多目标导出 | [文件轮转及权限](../tests/integration/exporter_safety_test.mbt)、[重试与期限](../tests/integration/export_deadline_test.mbt)、[三信号双目标实测](results/0.1.5/mixed-5.raw.json) |
+| 5. 资源与安全 | [动态预算](../tests/integration/dynamic_budget_test.mbt)、[隐私配置](../tests/integration/delivery_policy_test.mbt)、[访问控制](../tests/integration/access_control_test.mbt)。自 [c6ba82f](https://github.com/miik-su/MoonTelemetry/commit/c6ba82f) 起使用 accept 返回的实际对端，不能以 5929612 或 0.1.4 替代此验证。 |
+| 6. 运行与观测 | [健康凭据、白名单继承与 32 连接预留场景](../tests/integration/access_control_test.mbt)、[双编码自身指标与业务重试、失败统计](../tests/integration/self_metrics_test.mbt)、[生命周期](https://github.com/miik-su/MoonTelemetry/actions/runs/48929100224)、[Windows Ctrl+Break 历史原始结果](results/2026-11-23/windows-console.raw.json) |
+
+## 0.1.4 历史交付版本
 
 | 项目 | 已核实事实 |
 | --- | --- |
@@ -19,6 +33,8 @@
 提交数量和行数不用于推断报名时间或正式验收结论。
 
 ## 六项申报承诺与验收证据
+
+本节保留首版申报书及当时的验证范围。更新版请见上方 0.1.5 复核。
 
 依据参赛者提供的申报书副本逐项对照。副本标注的 0.1.1 源码
 `b25779396a8a951c6719d68ec7688533c774adc0` 来自同一仓库，位于正式版

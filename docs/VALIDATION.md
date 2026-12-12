@@ -1,5 +1,8 @@
 # Validation records
 
+[0.1.5 Native checks and mixed-signal measurements](results/0.1.5/README.md)
+include the accepted-peer correction and business exporter metrics.
+
 Local 24-hour mixed-signal qualification: [2026-11-26](results/2026-11-26/README.md).
 Recovery and one-hour/four-hour checks: [2026-11-25](results/2026-11-25/README.md).
 Mixed signals, deployment and toolchain: [2026-11-23](results/2026-11-23/README.md).
