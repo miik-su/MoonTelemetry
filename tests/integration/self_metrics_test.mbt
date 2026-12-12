@@ -31,14 +31,22 @@ async test "self metrics send typed cumulative counters and gauges over both OTL
     }
     let source =
       $|{"receivers":{"otlp":{"port":\{port}}},"processors":{},
-      $| "exporters":{"debug":{},"otlp/self":{"endpoint":"http://127.0.0.1:\{sink_port}/test","json":\{json},"retries":0}},
-      $| "service":{"pipelines":{"logs":{"receivers":["otlp"],"processors":[],"exporters":["debug"]}},
+      $| "exporters":{"debug":{},"otlp/data":{"endpoint":"http://127.0.0.1:\{sink_port}/data","json":\{json},"retries":1},"otlp/self":{"endpoint":"http://127.0.0.1:\{sink_port}/test","json":\{json},"retries":0}},
+      $| "service":{"pipelines":{"logs":{"receivers":["otlp"],"processors":[],"exporters":["debug","otlp/data"]},"traces":{"receivers":["otlp"],"processors":[],"exporters":["otlp/data"]}},
       $| "self_metrics":{"exporter":"otlp/self","instance_id":"test-collector","interval_ms":1000}}}
     let runtime = @service.Runtime::new(@config.parse(source))
     let captures = []
+    let mut attempts = 0
     @async.with_task_group(group => {
       let receiver = group.spawn(async fn() {
         sink.run_forever(async fn(request, reader, conn) {
+          if request.path == "/data/v1/logs" {
+            ignore(reader.read_all())
+            attempts += 1
+            conn.send_response(503, "Service Unavailable")
+            conn.end_response()
+            return
+          }
           assert_eq(request.path, "/test/v1/metrics")
           let content_type = @http.CaseInsensitiveString("Content-Type")
           assert_eq(request.headers.get(content_type), Some(encoding))
@@ -92,6 +100,23 @@ async test "self metrics send typed cumulative counters and gauges over both OTL
       collector.wait()
     })
     assert_eq(captures.length(), 2)
+    assert_eq(attempts, 2)
+    // One failed business batch, despite two routes and a failed self export.
+    for
+      (name, unit) in [
+        ("exporter.retry_attempts", "{attempt}"),
+        ("exporter.failed_batches", "{batch}"),
+      ] {
+      guard metric_by_name(captures[1], name) is Object(metric) &&
+        metric.get("sum") is Some(Object(sum)) &&
+        sum.get("dataPoints") is Some(Array([Object(point)])) else {
+        abort("missing exporter counter")
+      }
+      assert_eq(metric.get("unit"), Some(Json::string(unit)))
+      assert_eq(sum.get("aggregationTemporality"), Some(Json::number(2)))
+      assert_eq(sum.get("isMonotonic"), Some(Json::boolean(true)))
+      assert_eq(point.get("asInt"), Some(Json::string("1")))
+    }
     let times = []
     for sample in captures {
       let text = sample.stringify()

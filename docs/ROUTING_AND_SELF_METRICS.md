@@ -45,6 +45,8 @@ Logs、Span、指标点分别在处理与 Batch 之后匹配。每条记录发�
 | `moontelemetry.receiver.*` | 累计 Sum、活动连接 Gauge | 接收请求、成功、拒绝和超时；分类沿用接收统计 |
 | `moontelemetry.processor.*` | 累计 Sum | 处理、过滤与失败记录 |
 | `moontelemetry.routing.failed_outputs` | 累计 Sum | 无法构建的目标批次 |
+| `moontelemetry.exporter.retry_attempts` | 累计 Sum | 业务出口重试次数，不含首次请求 |
+| `moontelemetry.exporter.failed_batches` | 累计 Sum | 业务出口最终失败批次，多个管线共享的出口只统计一次，两个计数均排除自身指标出口 |
 | `moontelemetry.output.*` | 累计 Sum、保留字节 Gauge | 目标副本与队列字节，跨目标汇总 |
 | `moontelemetry.memory.*`、`moontelemetry.process.rss` | Gauge | 逻辑及请求预算，平台支持时报告 RSS |
 
