@@ -1,14 +1,9 @@
 # 发布与使用
 
-已发布 [0.1.5](https://mooncakes.io/docs/miik-su/moontelemetry%400.1.5)，目标为 Native。
-见[源码标签](https://github.com/miik-su/MoonTelemetry/tree/v0.1.5)及[独立安装与 Collector 验证](results/0.1.5/README.md)。注册表模块为
+当前源码版本为 0.1.6，目标为 Native。注册表模块为
 [`miik-su/moontelemetry`](https://mooncakes.io/docs/miik-su/moontelemetry)。
-发布身份须具有该命名空间的权限。已固定源码基线 v0.1.2 指向 7e284fa。
-版本可用性以 Mooncakes 查询为准。
-历史版本的标签与验证见[0.1.4 发布核对](RELEASE_0.1.4.md)。
-以下 0.1.4 的安装记录不覆盖后续的访问控制及自身指标改动。
-Mooncakes [0.1.4](https://mooncakes.io/docs/miik-su/moontelemetry%400.1.4) 已发布。
-[独立项目安装与运行](results/2026-11-28/README.md)在 Windows Native 验证通过。
+版本可用性以 Mooncakes 查询为准。历史版本见 [0.1.5 安装与负载验证](results/0.1.5/README.md)
+和 [0.1.4 发布核对](RELEASE_0.1.4.md)。历史结果不覆盖 0.1.6 的停机修复。
 
 ## 从源码运行
 
@@ -32,7 +27,7 @@ codec-demo 无需网络服务，直接验证公开协议 API 的 JSON→Protobuf
 在调用方模块执行：
 
 ```sh
-moon add miik-su/moontelemetry@0.1.5
+moon add miik-su/moontelemetry@0.1.6
 ```
 
 调用方 `moon.pkg`：

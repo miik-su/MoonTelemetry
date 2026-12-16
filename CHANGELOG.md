@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.6
 
 - Preserve in-flight exports, Retry-After waits, retry budgets and total deadlines during drain.
 - Count retries when invoking HTTP POST and report final local shutdown accounting as JSON on stderr.
