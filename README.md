@@ -6,6 +6,8 @@ MoonBit Native 可观测性 Collector：独立接收 Logs、Metrics、Traces，�
 通过独立有界队列转发到 Debug、轮转 JSONL 文件和 OTLP/HTTP 目标。
 已发布 [**Mooncakes 0.1.5（实验性）**](https://mooncakes.io/docs/miik-su/moontelemetry%400.1.5)，包含真实对端地址校验、独立健康检查策略和业务出口重试、失败批次指标。
 见 [0.1.5 独立安装验证与 24 小时合成负载报告](docs/results/0.1.5/README.md)。
+0.1.5 之后的源码修复了停机排空时可能提前重发的问题，并将最终统计写到标准错误流。
+详见[停机与交付边界](docs/OPERATIONS.md)。GitHub 的 v0.1.5 标签提供源码归档，CLI 需自行编译。
 安装与版本核对见[发布说明](docs/DISTRIBUTION.md)、
 [GitHub 发布记录](https://github.com/miik-su/MoonTelemetry/releases)和
 [`main` 提交记录](https://github.com/miik-su/MoonTelemetry/commits/main/)。

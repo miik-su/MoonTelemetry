@@ -162,8 +162,18 @@ exporters. Review the allowlist for your data. The regular example retains body
 text; key redaction alone cannot remove secrets embedded in arbitrary free text.
 
 Shutdown stops admission, flushes batches and drains within shutdown_timeout_ms
-(default 30 s). Expiry records outstanding data as shutdown loss. Crashes can
-lose volatile queues, and retry after interruption can duplicate delivery.
+(default 30 s). The same workers retain their retry allowance, Retry-After
+wait and total export deadline. A shorter drain budget cancels outstanding
+work without forcing another attempt. After cleanup the CLI attempts to write
+one JSON line to stderr (`event=moontelemetry.shutdown`, final `health` snapshot,
+one-second write timeout). Capture stderr locally. A hard kill or blocked
+stream can prevent this record. Periodic self metrics stop before drain.
+
+For each output, `shutdownLost` counts copies abandoned locally, including
+`shutdownInFlight` copies held by a worker (also during backoff or lock waits).
+Do not add these counters. If a response was outstanding, the remote write
+may already have succeeded. Crashes can lose volatile queues and retries
+after ambiguous responses can duplicate delivery.
 No exactly-once or durable at-least-once guarantee is provided. Timed shutdown
 is tested. Linux CI additionally checks SIGINT/SIGTERM with a pending record
 and a strong-kill/restart loss case. An attached Windows console check sends

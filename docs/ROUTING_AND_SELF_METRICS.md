@@ -45,7 +45,7 @@ Logs、Span、指标点分别在处理与 Batch 之后匹配。每条记录发�
 | `moontelemetry.receiver.*` | 累计 Sum、活动连接 Gauge | 接收请求、成功、拒绝和超时；分类沿用接收统计 |
 | `moontelemetry.processor.*` | 累计 Sum | 处理、过滤与失败记录 |
 | `moontelemetry.routing.failed_outputs` | 累计 Sum | 无法构建的目标批次 |
-| `moontelemetry.exporter.retry_attempts` | 累计 Sum | 业务出口重试次数，不含首次请求 |
+| `moontelemetry.exporter.retry_attempts` | 累计 Sum | 业务出口再次调用 HTTP POST 的次数，不计首次请求和未执行的退避计划，不能证明请求已到达下游 |
 | `moontelemetry.exporter.failed_batches` | 累计 Sum | 业务出口最终失败批次，多个管线共享的出口只统计一次，两个计数均排除自身指标出口 |
 | `moontelemetry.output.*` | 累计 Sum、保留字节 Gauge | 目标副本与队列字节，跨目标汇总 |
 | `moontelemetry.memory.*`、`moontelemetry.process.rss` | Gauge | 逻辑及请求预算，平台支持时报告 RSS |
@@ -53,3 +53,7 @@ Logs、Span、指标点分别在处理与 Batch 之后匹配。每条记录发�
 累计值随进程重启重置。资源属性固定为服务名、版本和管理员配置的实例 ID。不附带
 请求、目标、管线或用户遥测的标签。名称属于项目自身，不承诺与 Go Collector 的
 内部指标同名。模型按 [OTLP Metrics 数据模型](https://opentelemetry.io/docs/specs/otel/metrics/data-model/) 编码。
+
+自身指标采样在排空前停止。最后一个周期的 `output.shutdown_lost` 可能为零，
+最终统计请查看 [CLI 关闭事件](DATA_MODEL.md)。上述重试口径和关闭事件适用于
+0.1.5 之后的源码，已发布的 0.1.5 在进入退避时计数。

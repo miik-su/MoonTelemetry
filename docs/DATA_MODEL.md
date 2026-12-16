@@ -110,6 +110,10 @@ Envelope 的已知消息保留生成模型；遇到未来枚举值时使用带�
 详见 `core/data/unknown_fields_wbtest.mbt` 的根消息和嵌套字段注入测试。
 
 收尾后每个队列的 `accepted = delivered + dropped + shutdownLost`。
+出口 `shutdownLost` 表示本地停止跟踪、尚未确认交付的副本数。其子集
+`shutdownInFlight` 统计已取出但未完成的副本，包含等锁、退避及等待响应的批次。
+两者不可相加。等待响应时中止的批次可能已被下游写入，最终确认状态未知。
+关闭完成后可查看 CLI 标准错误流中的 `moontelemetry.shutdown` JSON 事件。
 `overflowDropped` 是进入该队列前被拒绝的计数，不含在其 `accepted` 中。
 入口 HTTP 200 也不等于每个输出目标都交付成功：应逐个目标核对溢出、发送失败
 和关闭损失。最新慢下游实测的三项分解见[结果页](results/2026-11-13/README.md)。
