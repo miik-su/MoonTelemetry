@@ -3,6 +3,15 @@
 被测源码为 [67119c51d3d2e0d792f4a331c0ba05f2d85d3f57](https://github.com/miik-su/MoonTelemetry/tree/67119c51d3d2e0d792f4a331c0ba05f2d85d3f57)，
 Native 工具链为 `moonc 1.0.0-rc1+3c0520448`。结果文件在测量后单独提交。
 
+## Mooncakes 独立安装与运行
+
+2026-12-16 从 [v0.1.5](https://github.com/miik-su/MoonTelemetry/tree/v0.1.5) 对应的干净源码发布
+[Mooncakes 0.1.5](https://mooncakes.io/docs/miik-su/moontelemetry%400.1.5)，服务端返回 HTTP 200。
+Windows 独立项目固定版本安装，依赖树版本和下载 ZIP 摘要均与发布包一致。
+公开库的单条日志 Protobuf 往返通过。进入下载包目录构建并运行独立 Collector，
+版本为 0.1.5，就绪检查和合法写入返回 200，凭据互换返回 401，确认 JSONL 落盘。
+完整命令、输出和摘要见[安装记录](consumer-install.json)。
+
 ## 关键路径
 
 - [Windows 和 Ubuntu 关键检查](https://github.com/miik-su/MoonTelemetry/actions/runs/48929100119)
