@@ -101,6 +101,69 @@ async fn wait_for(url : String, pending : Bool) -> Unit {
 }
 
 ///|
+async fn verify_retry_drain(executable : String, folder : String, budget : Int) -> Json {
+  let sink = @http.Server(@socket.Addr::new(2130706433U, 0))
+  defer sink.close()
+  let reserve = @http.Server(@socket.Addr::new(2130706433U, 0))
+  let port = reserve.addr.port()
+  reserve.close()
+  let name = "sigterm-retry-" + budget.to_string()
+  let path = folder + "/" + name
+  let cfg : Json = {
+    "receivers": {"otlp": {"port": Json::number(port.to_double())}},
+    "exporters": {"otlp": {"endpoint": Json::string("http://127.0.0.1:\{sink.addr.port()}"), "retries": 1}},
+    "service": {"shutdown_timeout_ms": Json::number(budget.to_double()),
+      "pipelines": {"logs": {"receivers": ["otlp"], "processors": [], "exporters": ["otlp"]}}},
+  }
+  @fs.write_file(path + ".json", cfg.stringify())
+  let log = @process.redirect_to_file(path + ".log", shared=true)
+  defer log.close()
+  let times = []
+  let code = @async.with_task_group(group => {
+    let target = group.spawn(async fn() {
+      sink.run_forever(async fn(_, reader, conn) {
+        ignore(reader.read_all())
+        times.push(@async.now())
+        conn.send_response(503, "busy", extra_headers=Map([
+          (@http.CaseInsensitiveString("Retry-After"), "2"),
+        ]))
+        conn.end_response()
+      })
+    })
+    defer target.cancel()
+    let child = @process.spawn(group, executable, ["run", "--config", path + ".json"],
+      stdout=log, stderr=log, cancel_handler=@process.graceful_cancel(timeout=6000, signal=@signal.SIGTERM))
+    defer child.cancel()
+    let url = "http://127.0.0.1:\{port}"
+    wait_for(url, false)
+    post_log(url, "synthetic-backoff")
+    @async.with_timeout(3000, async fn() {
+      while times.is_empty() { @async.sleep(5) }
+    })
+    @async.sleep(250)
+    child.cancel()
+    child.wait()
+  })
+  assert_eq(code, -@signal.SIGTERM.to_int())
+  let retry = budget >= 2000
+  assert_eq(times.length(), if retry { 2 } else { 1 })
+  let gap = if retry { times[1] - times[0] } else { 0L }
+  if retry { assert_true(gap >= 2000L) }
+  let lines = @fs.read_file(path + ".log").text().split("\n").filter(s => s.has_prefix("{")).collect()
+  guard lines.length() == 1 && @json.parse(lines[0].to_owned()) is Object(event) &&
+    event.get("event") == Some(Json::string("moontelemetry.shutdown")) &&
+    event.get("health") is Some(Object(status)) &&
+    status.get("status") == Some(Json::string("closed")) &&
+    status.get("pipelines") is Some(Array([Object(pipe)])) &&
+    pipe.get("outputs") is Some(Array([Object(output)])) &&
+    output.get("destination") is Some(Object(dest)) else { abort("missing final shutdown snapshot") }
+  assert_eq(dest.get("retryAttempts"), Some(Json::string(if retry { "1" } else { "0" })))
+  assert_eq(output.get("shutdownLost"), Some(Json::string(if retry { "0" } else { "1" })))
+  { "case":Json::string(name), "exitCode":Json::number(code.to_double()),
+    "requests":Json::number(times.length().to_double()), "retryGapMs":if retry { Json::number(gap.to_double()) } else { Json::null() } }
+}
+
+///|
 async fn main {
   let windows = @signal.SIGBREAK.to_int() >= 0
   guard windows || @env.get_env_var("RUNNER_OS") == Some("Linux") else { abort("Linux or Windows console required") }
@@ -147,6 +210,11 @@ async fn main {
       } else { assert_false(@fs.exists(file)) }
       results.push(({ "case":Json::string(name),"exitCode":Json::number(code.to_double()),"gracefulFlushVerified":Json::boolean(graceful),"acknowledgedBeforeTermination":Json::number(if name=="restart" { 0.0 } else { 1.0 }),"volatileRecordRecovered":Json::boolean(graceful) } : Json))
     })
+  }
+  if !windows {
+    for budget in [3500, 150] {
+      results.push(verify_retry_drain(executable, folder, budget))
+    }
   }
   if !windows && @env.get_env_var("MOONTELEMETRY_TEST_TMPFS") == Some("1") {
     results.push(verify_full_volume(executable,folder))

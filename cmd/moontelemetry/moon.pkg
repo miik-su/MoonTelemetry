@@ -2,6 +2,8 @@ import {
   "miik-su/moontelemetry/core/component",
   "moonbitlang/core/env",
   "moonbitlang/async/fs",
+  "moonbitlang/async",
+  "moonbitlang/async/stdio",
   "moonbitlang/async/signal",
   "miik-su/moontelemetry/cli",
   "miik-su/moontelemetry/config",

@@ -31,7 +31,19 @@ async fn main {
         "MoonTelemetry starting: \{config.pipelines.length()} pipeline(s); Ctrl+C to drain",
       )
       runtime.run()
-      println("MoonTelemetry stopped: " + runtime.health().stringify())
+      // The signal handler may restore the original signal immediately after
+      // cleanup. Write the final local snapshot before returning to it.
+      @async.protect_from_cancel(async fn() {
+        let event : Json = {
+          "event": "moontelemetry.shutdown",
+          "health": runtime.health(),
+        }
+        @async.with_timeout(1000, async fn() {
+          @stdio.stderr.write(event.stringify() + "\n")
+        }) catch {
+          _ => ()
+        }
+      })
     }
   }
 }
