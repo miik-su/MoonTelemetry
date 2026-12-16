@@ -1,5 +1,26 @@
 # Validation records
 
+## Shutdown during Retry-After (post-0.1.5 source)
+
+At [7324253](https://github.com/miik-su/MoonTelemetry/tree/7324253c28c196bc8c1bb34d90407db6c20c2935),
+the [Linux Native lifecycle job](https://github.com/miik-su/MoonTelemetry/actions/runs/49799538515/job/153427779997)
+sent SIGTERM during a 2-second Retry-After wait. The loopback sink always
+returned 503 and the exporter allowed one retry. Each case used one log record.
+
+| Drain budget | HTTP requests | Observed gap | Final retryAttempts | Output shutdownLost |
+| --- | ---: | ---: | ---: | ---: |
+| 3,500 ms | 2 | 2,003 ms | 1 | 0 |
+| 150 ms | 1 | No retry | 0 | 1 |
+
+Both processes exited by SIGTERM (-15). The [probe](../tools/fault_checks.mbtx)
+parsed the final JSON event on each run. In the first case the last 503 ended
+the batch as a failed export. Zero shutdown loss does not mean delivery.
+The [two-record integration tests](../tests/integration/drain_retry_test.mbt)
+also cover a stalled response with retries disabled. The sink sees one request
+and both records remain unconfirmed when drain expires.
+The [separate process checks](https://github.com/miik-su/MoonTelemetry/actions/runs/49799538526)
+use forced termination after observing queue counts and test a different path.
+
 [0.1.5 Native checks and mixed-signal measurements](results/0.1.5/README.md)
 include the accepted-peer correction and business exporter metrics.
 
