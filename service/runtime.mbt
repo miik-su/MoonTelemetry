@@ -3,6 +3,7 @@ struct Route {
   spec : @config.PipelineSpec
   input : @pipeline.Queue
   outputs : Array[(@pipeline.Queue, @exporter.Destination)]
+  shutdown_inflight : Array[Int64]
   batch : @processor.Batch?
   selectors : Array[(Array[@processor.Filter], Array[@processor.Filter]?)]?
   pending : Array[@pipeline.Packet]
@@ -104,6 +105,7 @@ pub fn Runtime::new(config : @config.Config) -> Runtime raise {
     })
     routes.push(Route::{
       spec,
+      shutdown_inflight: Array::make(outputs.length(), 0L),
       input: @pipeline.Queue::new(
         capacity=config.queue_capacity,
         max_bytes=config.queue_bytes,
@@ -231,9 +233,12 @@ pub fn Runtime::health(self : Runtime) -> Json {
             "lastFailureUnixMs": Json::string(r.last_failure_ms.to_string()),
             "shutdownLostRecords": Json::string(r.shutdown_lost.to_string()),
             "outputs": Json::array(
-              r.outputs.map(pair => {
+              r.outputs.mapi((i, pair) => {
                 let j = pair.0.stats()
                 if j is Object(m) {
+                  m["shutdownInFlight"] = Json::string(
+                    r.shutdown_inflight[i].to_string(),
+                  )
                   m["destination"] = pair.1.stats()
                 }
                 j
@@ -465,72 +470,91 @@ async fn Runtime::run_inner(self : Runtime, stop_after_ms? : Int32) -> Unit {
   let failure : Error? = try {
     let started = @env.now().reinterpret_as_int64()
     let _ = @async.handle_cancellation(async fn() {
-      let serve_all = async fn() {
-        @async.with_task_group(group => {
-          group.spawn_bg(async fn() { workers(self) })
-          if self.self_metrics is Some(metrics) {
-            group.spawn_bg(async fn() {
-              export_self_metrics(self, metrics, started)
+      let drain = @cond_var.Cond()
+      @async.with_task_group(lifetime => {
+        // Keep the same worker stack (including locks, attempts and deadlines)
+        // alive across cancellation of the listeners. Only the drain timer
+        // may interrupt these workers during an orderly shutdown.
+        lifetime.spawn_bg(async fn() {
+          @async.protect_from_cancel(async fn() {
+            @async.with_task_group(pool => {
+              let running = pool.spawn(async fn() { workers(self) })
+              while !self.draining {
+                drain.wait()
+              }
+              if @async.with_timeout_opt(self.config.shutdown_timeout_ms, async fn() {
+                  running.wait()
+                })
+                is None {
+                running.cancel()
+              }
             })
-          }
-          for i, pair in active {
-            group.spawn_bg(async fn() {
-              @otlp.serve(
-                servers[i],
-                pair.1,
-                input => self.submit(pair.0, input),
-                health=() => self.health(),
-                budget=self.budget,
-                requests=self.requests,
-                limits=self.config.limits,
-                stats=self.receiver_stats[pair.0],
-              )
-            })
-          }
+          })
         })
-      }
-      match stop_after_ms {
-        Some(ms) =>
-          @async.with_timeout(ms, serve_all) catch {
-            @async.TimeoutError => ()
-            e => raise e
+        defer {
+          self.lifecycle.drain()
+          self.draining = true
+          for route in self.routes {
+            route.input.stop()
           }
-        None => serve_all()
-      }
+          drain.signal()
+        }
+        let serve_all = async fn() {
+          @async.with_task_group(group => {
+            if self.self_metrics is Some(metrics) {
+              group.spawn_bg(async fn() {
+                export_self_metrics(self, metrics, started)
+              })
+            }
+            for i, pair in active {
+              group.spawn_bg(async fn() {
+                @otlp.serve(
+                  servers[i],
+                  pair.1,
+                  input => self.submit(pair.0, input),
+                  health=() => self.health(),
+                  budget=self.budget,
+                  requests=self.requests,
+                  limits=self.config.limits,
+                  stats=self.receiver_stats[pair.0],
+                )
+              })
+            }
+          })
+        }
+        match stop_after_ms {
+          Some(ms) =>
+            @async.with_timeout(ms, serve_all) catch {
+              @async.TimeoutError => ()
+              e => raise e
+            }
+          None => serve_all()
+        }
+      })
     })
     None
   } catch {
     e => Some(e)
   }
   @async.protect_from_cancel(async fn() {
-    self.lifecycle.drain()
-    self.draining = true
     for server in servers {
       server.close()
     }
+    // All workers have joined. Only interrupted work remains to account for.
     for route in self.routes {
-      route.input.stop()
-    }
-    @async.with_timeout(self.config.shutdown_timeout_ms, async fn() {
-      workers(self)
-    }) catch {
-      _ =>
-        for route in self.routes {
-          route.input.discard_all()
-          if route.batch is Some(batch) && batch.flush() is Some(e) {
-            route.shutdown_lost += e.count().to_int64()
-          }
-          for p in route.pending {
-            route.shutdown_lost += p.count().to_int64()
-          }
-          route.pending.clear()
-          for pair in route.outputs {
-            pair.0.discard_all()
-          }
+      route.input.discard_all()
+      if route.batch is Some(batch) && batch.flush() is Some(e) {
+        route.shutdown_lost += e.count().to_int64()
+      }
+      for p in route.pending {
+        route.shutdown_lost += p.count().to_int64()
+      }
+      route.pending.clear()
+      for i, pair in route.outputs {
+        if pair.0.inflight is Some(packet) {
+          route.shutdown_inflight[i] = packet.count().to_int64()
         }
-    }
-    for route in self.routes {
-      for pair in route.outputs {
+        pair.0.discard_all()
         pair.0.stop()
       }
     }

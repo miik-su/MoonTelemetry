@@ -100,6 +100,7 @@ async fn send_once(
   body : Bytes,
   json : Bool,
   timeout_ms : Int32,
+  retry : Bool,
 ) -> Int32 {
   @async.with_timeout(timeout_ms, async fn() {
     let parsed = @config.endpoint(endpoint)
@@ -121,6 +122,9 @@ async fn send_once(
         },
       ),
     ])
+    if retry {
+      destination.retries += 1L
+    }
     let response = client.post(
       parsed.base_path + input.signal().path(),
       body,
@@ -345,6 +349,7 @@ async fn Destination::send_locked(
             body,
             json,
             timeout_ms.min(remaining.to_int()),
+            attempt > 0,
           )
         } catch {
           Permanent(code) => {
@@ -387,7 +392,6 @@ async fn Destination::send_locked(
               self.current_error = "retry_delay_exceeds_deadline_or_policy"
               return input.count()
             }
-            self.retries += 1L
             @async.sleep(delay)
           }
         }

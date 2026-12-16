@@ -3,6 +3,7 @@ import {
   "moonbitlang/core/env",
   "miik-su/moontelemetry/extensions/memory",
   "moonbitlang/async",
+  "moonbitlang/async/cond_var",
   "moonbitlang/async/http",
   "moonbitlang/async/socket",
   "miik-su/moontelemetry/core/data",
