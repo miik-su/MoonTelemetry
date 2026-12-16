@@ -233,8 +233,15 @@ async fn main {
     }
     assert_false(@fs.exists(data + "/telemetry.jsonl"))
     let _ = compose(compose_file, ["stop", "--timeout", "15"])
-    let logs = compose(compose_file, ["logs", "--no-color"])
-    assert_true(logs.contains("MoonTelemetry stopped:"))
+    let logs = compose(compose_file, ["logs", "--no-color", "--no-log-prefix"])
+    let stopped = logs.split("\n").any(line => {
+      let event = @json.parse(line.trim().to_owned()) catch { _ => return false }
+      event is Object(fields) &&
+      fields.get("event") == Some(Json::string("moontelemetry.shutdown")) &&
+      fields.get("health") is Some(Object(status)) &&
+      status.get("status") == Some(Json::string("closed"))
+    })
+    assert_true(stopped, msg="missing structured shutdown event after compose stop")
     let output = data + "/telemetry.jsonl"
     assert_eq(checked("stat", ["-c", "%a", output]), "600")
     // The non-root container UID owns this synthetic 0600 file.
