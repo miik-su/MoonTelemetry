@@ -6,6 +6,9 @@
 
 ## 0.1.5 六项承诺复核
 
+[Mooncakes 0.1.5](https://mooncakes.io/docs/miik-su/moontelemetry%400.1.5) 于 2026-12-16 发布。
+[独立安装及 Collector 运行记录](results/0.1.5/consumer-install.json)与[24 小时合成负载原始数据](results/0.1.5/mixed-86400.raw.json)均对应以下源码。
+
 本节对照更新后的申报书，以 [67119c5](https://github.com/miik-su/MoonTelemetry/tree/67119c51d3d2e0d792f4a331c0ba05f2d85d3f57) 为源码基线。
 这是赛后维护记录，不改变早期仓库快照。各平台与版本见 [0.1.5 验证记录](results/0.1.5/README.md)。
 

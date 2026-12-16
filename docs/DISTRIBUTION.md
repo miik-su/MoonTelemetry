@@ -1,6 +1,7 @@
 # 发布与使用
 
-当前源码版本为 0.1.5，目标为 Native。注册表模块为
+已发布 [0.1.5](https://mooncakes.io/docs/miik-su/moontelemetry%400.1.5)，目标为 Native。
+见[源码标签](https://github.com/miik-su/MoonTelemetry/tree/v0.1.5)及[独立安装与 Collector 验证](results/0.1.5/README.md)。注册表模块为
 [`miik-su/moontelemetry`](https://mooncakes.io/docs/miik-su/moontelemetry)。
 发布身份须具有该命名空间的权限。已固定源码基线 v0.1.2 指向 7e284fa。
 版本可用性以 Mooncakes 查询为准。
