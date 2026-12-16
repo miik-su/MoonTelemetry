@@ -92,7 +92,7 @@ async fn main {
     }
     details["status"] = if valid { "passed" } else { "failed" }
     details["finishedAtUnixMs"] = Json::string(@async.now().to_string())
-    details["exitCode"] = Json::number(code.to_double())
+    details["loadToolExitCode"] = Json::number(code.to_double())
     if @fs.exists(report) {
       details["report"] = Json::string(report)
     }

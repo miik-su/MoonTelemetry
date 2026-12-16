@@ -191,6 +191,7 @@ async fn main {
   let actual_ms = [0L]
   let final_health = [Json::null()]
   let drained_ok = [false]
+  let collector_exit : Array[Int] = []
   @async.with_task_group(group => {
     let handlers = []
     for i, sink in sinks {
@@ -280,7 +281,7 @@ async fn main {
     // Output conservation was observed before termination. Signal behavior
     // is checked independently by the lifecycle workflow.
     child.cancel()
-    let _ = child.wait()
+    collector_exit.push(child.wait())
   })
   let success = drained_ok[0] && errors.all(n => n == 0L) && rejected.all(n => n == 0L) &&
     accepted.all(n => n > 0L) && counts[0] == accepted && counts[1] == accepted
@@ -294,6 +295,10 @@ async fn main {
     "sampleIntervalMs": Json::number(sample_every_ms.to_double()),
     "collectorRssSamples": Json::array(samples),
     "healthAfterDelivery": final_health[0], "outboundConservationVerified": Json::boolean(drained_ok[0]),
+    "collectorExitCode": Json::number(collector_exit[0].to_double()),
+    "collectorTermination": "hard_cancel",
+    "gracefulShutdownVerified": false,
+    "rejectedRequestsScope": "load_clients_only",
     "passed": Json::boolean(success),
   }
   @fs.write_file(result, report.stringify() + "\n")
