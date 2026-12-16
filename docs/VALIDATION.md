@@ -1,5 +1,7 @@
 # Validation records
 
+[0.1.6 release and installed package checks](results/0.1.6/README.md) include both main runs and the independent Native consumer.
+
 ## Shutdown during Retry-After (post-0.1.5 source)
 
 At [7324253](https://github.com/miik-su/MoonTelemetry/tree/7324253c28c196bc8c1bb34d90407db6c20c2935),

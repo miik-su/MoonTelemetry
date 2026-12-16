@@ -4,6 +4,10 @@
 「8 月黑客松」，依据[活动说明](https://bxup9uklfcb.feishu.cn/wiki/KNrVwEVFziPHiGkQtwhc6w3gndd)第三、六、八、九节。
 本文汇总公开仓库证据，申报承诺和资格以参赛者实际提交的材料与活动方通知为准。
 
+## 0.1.6 维护记录
+
+[发布与独立安装验证](results/0.1.6/README.md)记录停机排空修复及 main 自动检查。下方申报基线与长测版本保持不变。
+
 ## 0.1.5 六项承诺复核
 
 [Mooncakes 0.1.5](https://mooncakes.io/docs/miik-su/moontelemetry%400.1.5) 于 2026-12-16 发布。

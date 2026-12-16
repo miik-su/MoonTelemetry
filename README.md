@@ -4,9 +4,9 @@
 
 MoonBit Native 可观测性 Collector：独立接收 Logs、Metrics、Traces，按顺序处理，
 通过独立有界队列转发到 Debug、轮转 JSONL 文件和 OTLP/HTTP 目标。
-**MoonTelemetry 0.1.6（实验性）** 修复了停机排空时可能提前重发的问题。
+[**MoonTelemetry 0.1.6（实验性）**](https://mooncakes.io/docs/miik-su/moontelemetry%400.1.6) 修复了停机排空时可能提前重发的问题。
 排空期间保留原有重试次数、等待时间和导出期限，CLI 将最终统计写到标准错误流。
-详见[停机与交付边界](docs/OPERATIONS.md)和 [SIGTERM 验证](docs/VALIDATION.md)。
+详见[停机与交付边界](docs/OPERATIONS.md)和 [0.1.6 发布、安装及 SIGTERM 验证](docs/results/0.1.6/README.md)。
 历史 [24 小时合成负载报告](docs/results/0.1.5/README.md)对应 0.1.5。GitHub 提供源码归档，CLI 需自行编译。
 安装与版本核对见[发布说明](docs/DISTRIBUTION.md)、
 [GitHub 发布记录](https://github.com/miik-su/MoonTelemetry/releases)和
