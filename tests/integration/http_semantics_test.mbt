@@ -79,13 +79,46 @@ async test "OTLP methods and bearer schemes follow HTTP response contracts" {
       }
       let _ = client.read_all()
     }
+    for (token, code) in [("wrong", 401), ("CaseKey", 415)] {
+      let client = @http.Client(url)
+      defer client.close()
+      let response = client.post(
+        "/v1/logs",
+        b"x",
+        extra_headers=Map([
+          (@http.CaseInsensitiveString("Authorization"), "Bearer " + token),
+          (@http.CaseInsensitiveString("Content-Type"), "text/plain"),
+        ]),
+      )
+      assert_eq(response.code, code)
+      ignore(client.read_all())
+    }
     for (path, allowed) in [("/v1/logs", "POST"), ("/health/ready", "GET")] {
+      let denied = @http.Client(url)
+      defer denied.close()
+      let unauth = if allowed == "POST" {
+        denied.get(path)
+      } else {
+        denied.post(path, b"")
+      }
+      assert_eq(unauth.code, 401)
+      ignore(denied.read_all())
+      let headers = Map([
+        (
+          @http.CaseInsensitiveString("Authorization"),
+          if allowed == "POST" {
+            "Bearer CaseKey"
+          } else {
+            "Bearer ProbeKey"
+          },
+        ),
+      ])
       let client = @http.Client(url)
       defer client.close()
       let response = if allowed == "POST" {
-        client.get(path)
+        client.get(path, extra_headers=headers)
       } else {
-        client.post(path, b"")
+        client.post(path, b"", extra_headers=headers)
       }
       assert_eq(response.code, 405)
       assert_eq(

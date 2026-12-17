@@ -244,10 +244,6 @@ async fn handle(
       failure(conn, 404, "not found", true)
       return
     }
-    if request.meth != Get {
-      send_failure(conn, 405, "GET required", true, attempt, allowed="GET")
-      return
-    }
     if !cfg.health_token.is_empty() {
       let supplied = request.headers
         .get(@http.CaseInsensitiveString("Authorization"))
@@ -257,6 +253,10 @@ async fn handle(
         failure(conn, 401, "authentication required", true)
         return
       }
+    }
+    if request.meth != Get {
+      send_failure(conn, 405, "GET required", true, attempt, allowed="GET")
+      return
     }
     let snapshot = health()
     let ready = snapshot is Object(fields) &&
@@ -281,6 +281,17 @@ async fn handle(
       return
     }
   }
+  if !cfg.auth_token.is_empty() &&
+    !bearer_matches(
+      request.headers
+      .get(@http.CaseInsensitiveString("Authorization"))
+      .unwrap_or(""),
+      cfg.auth_token,
+    ) {
+    trace_denial(cfg, stats, peer, 401, health=false)
+    failure(conn, 401, "authentication required", error_json)
+    return
+  }
   let content_type = request.headers
     .get(@http.CaseInsensitiveString("Content-Type"))
     .unwrap_or("")
@@ -301,17 +312,6 @@ async fn handle(
       failure(conn, 415, "unsupported content type", true)
       return
     }
-  }
-  if !cfg.auth_token.is_empty() &&
-    !bearer_matches(
-      request.headers
-      .get(@http.CaseInsensitiveString("Authorization"))
-      .unwrap_or(""),
-      cfg.auth_token,
-    ) {
-    trace_denial(cfg, stats, peer, 401, health=false)
-    failure(conn, 401, "authentication required", json)
-    return
   }
   let encoding = request.headers
     .get(@http.CaseInsensitiveString("Content-Encoding"))
@@ -396,6 +396,10 @@ async fn handle(
       return
     }
   }
+  // Give health probes a scheduling point around large synchronous decodes.
+  if body.length() >= 262144 {
+    @async.pause()
+  }
   let started = @async.now()
   let input = @data.decode(signal, body, json~, limits~) catch {
     _ => {
@@ -406,6 +410,9 @@ async fn handle(
   if @async.now() - started > cfg.processing_timeout_ms.to_int64() {
     failure(conn, 503, "parsing time budget exceeded", json)
     return
+  }
+  if body.length() >= 262144 {
+    @async.pause()
   }
   let rejected = consume(input) catch {
     @component.NotConfigured => {

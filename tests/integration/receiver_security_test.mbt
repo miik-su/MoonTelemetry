@@ -77,7 +77,7 @@ async test "health and telemetry bearer policies and method encoding" {
       (@http.CaseInsensitiveString("Content-Type"), "application/x-protobuf"),
     ])
     let response = client.get("/v1/logs", extra_headers=headers)
-    assert_eq(response.code, 405)
+    assert_eq(response.code, 401)
     assert_eq(
       response.headers.get(@http.CaseInsensitiveString("Content-Type")),
       Some("application/x-protobuf"),
