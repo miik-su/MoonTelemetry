@@ -22,7 +22,8 @@
     "self_metrics": {
       "exporter": "otlp/self",
       "instance_id": "local-example",
-      "interval_ms": 30000
+      "interval_ms": 30000,
+      "final_timeout_ms": 1000
     },
     "pipelines": {
       "logs": {

@@ -7,6 +7,8 @@ struct Route {
   batch : @processor.Batch?
   selectors : Array[(Array[@processor.Filter], Bool)]?
   mut matched : Int64
+  mut selected : Int64
+  mut deselected : Int64
   mut fallback : Int64
   mut duplicates : Int64
   mut routing_failed_copies : Int64
@@ -118,6 +120,8 @@ pub fn Runtime::new(config : @config.Config) -> Runtime raise {
       batch,
       selectors,
       matched: 0L,
+      selected: 0L,
+      deselected: 0L,
       fallback: 0L,
       duplicates: 0L,
       routing_failed_copies: 0L,
@@ -261,6 +265,8 @@ pub fn Runtime::health(self : Runtime) -> Json {
             "filtered": Json::string(r.filtered.to_string()),
             "routingFailedOutputs": Json::string(r.routing_failures.to_string()),
             "routingMatchedRecords": Json::string(r.matched.to_string()),
+            "routingSelectedCopies": Json::string(r.selected.to_string()),
+            "routingDeselectedCopies": Json::string(r.deselected.to_string()),
             "routingFallbackRecords": Json::string(r.fallback.to_string()),
             "routingDeduplicatedCopies": Json::string(r.duplicates.to_string()),
             "routingFailedCopies": Json::string(
@@ -348,6 +354,10 @@ fn stage(route : Route, input : @data.Envelope) -> Unit raise {
         )
       })
       route.matched += counts.matched
+      route.selected += counts.selected_copies
+      route.deselected += (counts.matched + counts.fallback) *
+        selectors.length().to_int64() -
+        counts.selected_copies
       route.fallback += counts.fallback
       route.duplicates += counts.duplicates
       route.routing_failed_copies += counts.failed_copies
@@ -393,10 +403,11 @@ async fn process_loop(runtime : Runtime, route : Route) -> Unit {
               Batch(..) => ()
             }
           }
-          route.filtered += (packet.count() - input.count()).max(0).to_int64()
+          let remaining = input.count()
+          route.filtered += (packet.count() - remaining).max(0).to_int64()
           failed_component = route.spec.id
           error_class = "batch_or_encoding_error"
-          if input.count() == 0 {
+          if remaining == 0 {
             route.release(1, bytes)
             held = false
           } else if route.batch is Some(batch) {
@@ -422,7 +433,7 @@ async fn process_loop(runtime : Runtime, route : Route) -> Unit {
             stage(route, input)
           }
           route.input.finish()
-          route.processed += input.count().to_int64()
+          route.processed += remaining.to_int64()
         } catch {
           _ => {
             if held {

@@ -51,6 +51,7 @@ pub fn Filter::supports(Self, @data.Signal) -> Bool
 
 pub struct RoutingCounts {
   matched : Int64
+  selected_copies : Int64
   fallback : Int64
   duplicates : Int64
   failed_outputs : Int64

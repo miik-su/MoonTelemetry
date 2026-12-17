@@ -62,6 +62,8 @@ fn Runtime::self_metrics_snapshot(
   let mut processor_dropped = 0L
   let mut routing_failures = 0L
   let mut matched = 0L
+  let mut selected = 0L
+  let mut deselected = 0L
   let mut fallback = 0L
   let mut duplicates = 0L
   let mut failed_copies = 0L
@@ -88,6 +90,8 @@ fn Runtime::self_metrics_snapshot(
     processor_dropped += route.dropped
     routing_failures += route.routing_failures
     matched += route.matched
+    selected += route.selected
+    deselected += route.deselected
     fallback += route.fallback
     duplicates += route.duplicates
     failed_copies += route.routing_failed_copies
@@ -113,6 +117,8 @@ fn Runtime::self_metrics_snapshot(
       ("processor.failed", "{record}", processor_dropped),
       ("routing.failed_outputs", "{batch}", routing_failures),
       ("routing.matched", "{record}", matched),
+      ("routing.selected", "{copy}", selected),
+      ("routing.deselected", "{copy}", deselected),
       ("routing.fallback", "{record}", fallback),
       ("routing.deduplicated", "{copy}", duplicates),
       ("routing.failed_copies", "{copy}", failed_copies),

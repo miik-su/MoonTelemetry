@@ -83,6 +83,8 @@ async test "routing deduplicates overlapping rules and uses fallback after priva
   }
   assert_eq(pipeline.get("routingFailedOutputs"), Some(Json::string("0")))
   assert_eq(pipeline.get("routingMatchedRecords"), Some(Json::string("1")))
+  assert_eq(pipeline.get("routingSelectedCopies"), Some(Json::string("3")))
+  assert_eq(pipeline.get("routingDeselectedCopies"), Some(Json::string("3")))
   assert_eq(pipeline.get("routingFallbackRecords"), Some(Json::string("1")))
   assert_eq(pipeline.get("routingDeduplicatedCopies"), Some(Json::string("1")))
   assert_eq(pipeline.get("routingFailedCopies"), Some(Json::string("0")))

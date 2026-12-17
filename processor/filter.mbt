@@ -360,6 +360,7 @@ pub fn select_records(
 ///|
 pub struct RoutingCounts {
   matched : Int64
+  selected_copies : Int64
   fallback : Int64
   duplicates : Int64
   failed_outputs : Int64
@@ -392,6 +393,7 @@ pub fn route_records(
   let masks : Array[Int32] = []
   let sizes = Array::make(targets.length(), 0L)
   let mut matched = 0L
+  let mut selected_copies = 0L
   let mut fallback = 0L
   let mut duplicates = 0L
   let mut failed_outputs = 0L
@@ -435,6 +437,7 @@ pub fn route_records(
           for j in 0..<sizes.length() {
             if (mask & (1 << j)) != 0 {
               sizes[j] += 1L
+              selected_copies += 1L
             }
           }
         }
@@ -455,5 +458,12 @@ pub fn route_records(
       }
     }
   }
-  { matched, fallback, duplicates, failed_outputs, failed_copies, }
+  {
+    matched,
+    fallback,
+    selected_copies,
+    duplicates,
+    failed_outputs,
+    failed_copies,
+  }
 }
