@@ -3,7 +3,7 @@
 ## 复杂 Metrics 专项
 
 Windows x64、MSVC、moonc 1.0.0-rc1，仓库根目录执行
-`moon run benchmarks/metrics --target native --release`。[原始输出](metrics.jsonl)
+`moon run benchmarks/metrics --target native --release`。[原始输出](metrics.txt)
 来自一次本机运行，JSON 为 7,710 点/秒，Protobuf 为 8,841 点/秒。
 每次解码 100 份[五类指标样本](../../../tests/fixtures/expanded/metrics.json)，
 覆盖 Gauge、Sum、Histogram、ExponentialHistogram 和 Summary。

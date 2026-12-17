@@ -1,0 +1,2 @@
+{"json":true,"bytes_per_input":151221,"iterations":20,"records":10000,"elapsed_ms":1297,"records_per_second":7710}
+{"json":false,"bytes_per_input":61000,"iterations":20,"records":10000,"elapsed_ms":1131,"records_per_second":8841}
