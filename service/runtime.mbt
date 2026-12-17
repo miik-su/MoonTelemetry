@@ -157,6 +157,12 @@ pub fn Runtime::new(config : @config.Config) -> Runtime raise {
       spec,
       destination: destinations[spec.exporter],
       snapshot_failures: 0L,
+      last_sampled: 0L,
+      final_status: if spec.final_timeout_ms > 0 {
+        "pending"
+      } else {
+        "disabled"
+      },
     }),
   }
 }
@@ -231,6 +237,7 @@ pub fn Runtime::health(self : Runtime) -> Json {
       Some(metrics) =>
         {
           "destination": metrics.destination.stats(),
+          "finalStatus": Json::string(metrics.final_status),
           "snapshotFailures": Json::string(
             metrics.snapshot_failures.to_string(),
           ),
@@ -552,8 +559,8 @@ async fn Runtime::run_inner(self : Runtime, stop_after_ms? : Int32) -> Unit {
       },
     )
   }
+  let started = @env.now().reinterpret_as_int64()
   let failure : Error? = try {
-    let started = @env.now().reinterpret_as_int64()
     let _ = @async.handle_cancellation(async fn() {
       let drain = @cond_var.Cond()
       @async.with_task_group(lifetime => {
@@ -638,6 +645,20 @@ async fn Runtime::run_inner(self : Runtime, stop_after_ms? : Int32) -> Unit {
         }
         pair.0.discard_all()
         pair.0.stop()
+      }
+    }
+    if self.self_metrics is Some(metrics) && metrics.spec.final_timeout_ms > 0 {
+      metrics.final_status = @async.with_timeout_opt(
+        metrics.spec.final_timeout_ms,
+        async fn() {
+          if sample_metrics(self, metrics, started) {
+            "sent"
+          } else {
+            "failed"
+          }
+        },
+      ).unwrap_or("timeout") catch {
+        _ => "failed"
       }
     }
     self.lifecycle.close()

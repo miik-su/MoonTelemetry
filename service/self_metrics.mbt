@@ -3,6 +3,8 @@ struct SelfMetrics {
   spec : @config.SelfMetricsSpec
   destination : @exporter.Destination
   mut snapshot_failures : Int64
+  mut last_sampled : Int64
+  mut final_status : String
 }
 
 ///|
@@ -174,28 +176,38 @@ async fn export_self_metrics(
   metrics : SelfMetrics,
   started : Int64,
 ) -> Unit {
-  let mut last_sampled = started
   for ;; {
     @async.sleep(metrics.spec.interval_ms)
-    // Keep cumulative points ordered even if the wall clock moves backwards.
-    last_sampled = @env.now().reinterpret_as_int64().max(last_sampled + 1L)
-    let snapshot = runtime.self_metrics_snapshot(
-      metrics.spec.instance_id,
-      started,
-      last_sampled,
-    ) catch {
-      _ => {
-        metrics.snapshot_failures += 1L
-        continue
-      }
-    }
-    let _ = metrics.destination.send(snapshot) catch {
-      error =>
-        if @async.is_being_cancelled() {
-          raise error
-        } else {
-          snapshot.count()
-        }
+    ignore(sample_metrics(runtime, metrics, started))
+  }
+}
+
+///|
+async fn sample_metrics(
+  runtime : Runtime,
+  metrics : SelfMetrics,
+  started : Int64,
+) -> Bool {
+  metrics.last_sampled = @env.now()
+    .reinterpret_as_int64()
+    .max(metrics.last_sampled.max(started) + 1L)
+  let snapshot = runtime.self_metrics_snapshot(
+    metrics.spec.instance_id,
+    started,
+    metrics.last_sampled,
+  ) catch {
+    _ => {
+      metrics.snapshot_failures += 1L
+      return false
     }
   }
+  let rejected = metrics.destination.send(snapshot) catch {
+    error =>
+      if @async.is_being_cancelled() {
+        raise error
+      } else {
+        return false
+      }
+  }
+  rejected == 0
 }

@@ -3,7 +3,11 @@ fn parse_self_metrics(value : Json?) -> SelfMetricsSpec? raise {
   guard value is Some(value) else { return None }
   let path = "service.self_metrics"
   let map = object(value, path)
-  fields(map, ["exporter", "instance_id", "interval_ms"], path)
+  fields(
+    map,
+    ["exporter", "instance_id", "interval_ms", "final_timeout_ms"],
+    path,
+  )
   let exporter = text(map, "exporter", "", path)
   if component_type(exporter) != "otlp" {
     error(path + ".exporter", "requires a dedicated OTLP/HTTP exporter")
@@ -30,5 +34,6 @@ fn parse_self_metrics(value : Json?) -> SelfMetricsSpec? raise {
     exporter,
     instance_id,
     interval_ms: number(map, "interval_ms", 30000, path, min=1000, max=3600000),
+    final_timeout_ms: number(map, "final_timeout_ms", 0, path, min=0, max=5000),
   })
 }

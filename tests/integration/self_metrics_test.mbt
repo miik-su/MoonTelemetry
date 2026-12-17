@@ -157,6 +157,74 @@ async test "self metrics send typed cumulative counters and gauges over both OTL
     assert_eq(destination.get("failedBatches"), Some(Json::string("1")))
     assert_eq(destination.get("successfulBatches"), Some(Json::string("1")))
     assert_eq(metrics.get("snapshotFailures"), Some(Json::string("0")))
+    assert_eq(metrics.get("finalStatus"), Some(Json::string("disabled")))
     assert_eq(health.get("logicalMemoryUsed"), Some(Json::string("0")))
+  }
+}
+
+///|
+async test "shutdown exports once before first tick and bounds a stalled sink" {
+  for stalled in [false, true] {
+    let sink = @http.Server(@socket.Addr::new(2130706433U, 0))
+    defer sink.close()
+    let reserve = @http.Server(@socket.Addr::new(2130706433U, 0))
+    let port = reserve.addr.port()
+    reserve.close()
+    let target = sink.addr.port()
+    let source =
+      $|{"receivers":{"otlp":{"port":\{port}}},"processors":{},
+      $|"exporters":{"debug":{},"otlp/self":{"endpoint":"http://127.0.0.1:\{target}","json":true,"retries":0}},
+      $|"service":{"pipelines":{"logs":{"receivers":["otlp"],"processors":[],"exporters":["debug"]}},
+      $|"self_metrics":{"exporter":"otlp/self","instance_id":"final","interval_ms":60000,"final_timeout_ms":500}}}
+    let runtime = @service.Runtime::new(@config.parse(source))
+    let mut calls = 0
+    @async.with_timeout(3000, async fn() {
+      @async.with_task_group(group => {
+        let receiver = group.spawn(async fn() {
+          sink.run_forever(async fn(_, reader, conn) {
+            let payload = @data.decode(
+              Metrics,
+              reader.read_all().binary(),
+              json=true,
+            ).to_json()
+            ignore(metric_by_name(payload, "routing.failed_copies"))
+            calls += 1
+            if stalled {
+              @async.sleep(10000)
+              return
+            }
+            conn.send_response(
+              200,
+              "OK",
+              extra_headers=Map::from_array([
+                (
+                  @http.CaseInsensitiveString("Content-Type"),
+                  "application/json",
+                ),
+              ]),
+            )
+            conn.write("{}")
+            conn.end_response()
+          })
+        })
+        defer receiver.cancel()
+        let collector = group.spawn(async fn() { runtime.run() })
+        while !runtime.health().stringify().contains("\"status\":\"ready\"") {
+          @async.sleep(5)
+        }
+        collector.cancel()
+        collector.wait()
+      })
+    })
+    assert_eq(calls, 1)
+    guard runtime.health() is Object(h) &&
+      h.get("selfMetrics") is Some(Object(m)) else {
+      abort("health")
+    }
+    assert_eq(
+      m.get("finalStatus"),
+      Some(Json::string(if stalled { "timeout" } else { "sent" })),
+    )
+    assert_eq(h.get("logicalMemoryUsed"), Some(Json::string("0")))
   }
 }

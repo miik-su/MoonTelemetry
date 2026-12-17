@@ -63,6 +63,7 @@ pub struct SelfMetricsSpec {
   exporter : String
   instance_id : String
   interval_ms : Int32
+  final_timeout_ms : Int32
 }
 
 ///|

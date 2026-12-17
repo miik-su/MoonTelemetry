@@ -31,7 +31,7 @@ async test "routing deduplicates overlapping rules and uses fallback after priva
     $| "processors":{"redaction":{"keys":["secret"],"mode":"remove","body":true},
     $| "batch":{"size":2,"timeout_ms":100,"max_bytes":65536}},
     $| "exporters":{"audit":{},"errors":{},"fallback":{}},
-    $| "service":{"pipelines":{"logs":{"receivers":["otlp"],"processors":["redaction","batch"],
+    $| "service":{"delivery_policy":"reject_on_overload","pipelines":{"logs":{"receivers":["otlp"],"processors":["redaction","batch"],
     $| "exporters":["audit","errors","fallback"],"routing":{
     $| "rules":[
     $| {"exporter":"audit","condition":{"resource_attribute":"tier","operator":"exists"}},
