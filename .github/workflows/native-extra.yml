@@ -1,6 +1,7 @@
 name: macOS Native and optional full suite
 on:
   push:
+    paths-ignore: ['docs/**', '**/*.md']
   pull_request:
   workflow_dispatch:
     inputs:
@@ -21,6 +22,7 @@ jobs:
       - run: moon check --target native --deny-warn
       - run: moon build cmd/moontelemetry --target native
       - run: moon run examples/codec-demo --target native
+      - run: moon run benchmarks/metrics --target native --release
       - run: moon test tests/integration/routing_test.mbt tests/integration/drain_retry_test.mbt --target native
   full:
     if: github.event_name == 'workflow_dispatch' && inputs.full_suite
