@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "kind": "published_module_consumer_check",
+  "date": "2026-12-18",
+  "module": "miik-su/moontelemetry",
+  "version": "0.1.7",
+  "sourceRevision": "cb7ba424b88a8d5ab77b78f6d0ddeb507f491139",
+  "githubTag": "v0.1.7",
+  "platform": "Windows",
+  "target": "native",
+  "compiler": "1.0.0-rc1+3c0520448",
+  "publishHttpStatus": 200,
+  "publishedArchiveSha256": "cea4fc844710ca244152899ad1e278cc8fdaf3525d027a98c544cb725b9546c4",
+  "downloadedArchiveMatchesPublished": true,
+  "resolvedFromRegistry": true,
+  "commands": [
+    "moon add miik-su/moontelemetry@0.1.7",
+    "moon tree",
+    "moon run . --target native"
+  ],
+  "consumerOutput": "Verified 1 log record via OTLP protobuf roundtrip",
+  "collectorWorkingDirectory": ".mooncakes/miik-su/moontelemetry",
+  "collectorCommands": [
+    "moon build cmd/moontelemetry --release --target native",
+    "_build/native/release/build/cmd/moontelemetry/moontelemetry.exe version",
+    "moon run examples/access-control-demo/run.mbtx --target native",
+    "moon test tests/integration/reservation_test.mbt tests/integration/routing_test.mbt tests/integration/self_metrics_test.mbt --target native"
+  ],
+  "collectorVersion": "MoonTelemetry 0.1.7",
+  "collectorOutput": "Verified access control: readiness 200, swapped credentials 401, OTLP 200 and JSONL delivery",
+  "focusedTests": {
+    "passed": 4,
+    "failed": 0
+  },
+  "passed": true
+}
