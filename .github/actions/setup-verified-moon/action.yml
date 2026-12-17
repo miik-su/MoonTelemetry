@@ -1,4 +1,4 @@
-name: Set up verified MoonBit x64
+name: Set up verified MoonBit
 description: Check the pinned compiler and core archives before using the toolchain.
 runs:
   using: composite
@@ -8,8 +8,9 @@ runs:
       run: |
         $ErrorActionPreference = 'Stop'
         $lock = Get-Content -Raw -LiteralPath "$env:GITHUB_ACTION_PATH/lock.json" | ConvertFrom-Json -AsHashtable
-        if ($env:RUNNER_ARCH -ne 'X64' -or !$lock.ContainsKey($env:RUNNER_OS)) {
-          throw 'This toolchain lock supports Windows and Linux x64'
+        $arch = if ($env:RUNNER_OS -eq 'macOS') { 'ARM64' } else { 'X64' }
+        if ($env:RUNNER_ARCH -ne $arch -or !$lock.ContainsKey($env:RUNNER_OS)) {
+          throw 'This toolchain lock supports Windows/Linux x64 and macOS ARM64'
         }
         $assets = $lock[$env:RUNNER_OS]
         $install = Join-Path $env:RUNNER_TEMP "$($lock.version)-verified"
@@ -28,7 +29,7 @@ runs:
         if ($LASTEXITCODE -ne 0) { throw 'Compiler extraction failed' }
         tar -xf (Join-Path $download $assets[1].file) -C "$install/lib"
         if ($LASTEXITCODE -ne 0) { throw 'Core extraction failed' }
-        if ($env:RUNNER_OS -eq 'Linux') {
+        if ($env:RUNNER_OS -ne 'Windows') {
           chmod -R u+x "$install/bin"
           if ($LASTEXITCODE -ne 0) { throw 'Toolchain permissions setup failed' }
         }

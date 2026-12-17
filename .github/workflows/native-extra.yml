@@ -1,0 +1,33 @@
+name: macOS Native and optional full suite
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      full_suite:
+        description: Run all Native tests on Linux
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: ./.github/actions/setup-verified-moon
+      - run: moon update
+      - run: moon check --target native --deny-warn
+      - run: moon build cmd/moontelemetry --target native
+      - run: moon run examples/codec-demo --target native
+      - run: moon test tests/integration/routing_test.mbt tests/integration/drain_retry_test.mbt --target native
+  full:
+    if: github.event_name == 'workflow_dispatch' && inputs.full_suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: ./.github/actions/setup-verified-moon
+      - run: moon update
+      - run: moon test --target native
