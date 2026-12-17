@@ -129,6 +129,10 @@ Envelope 的已知消息保留生成模型；遇到未来枚举值时使用带�
 | `pipelines[].input / outputs[]` | accepted、delivered、dropped、overflowDropped、shutdownLost、queuedBatches、retainedBytes |
 | `outputs[].destination` | componentId、成功／失败批次、重试次数、拒绝记录、安全错误类别 |
 | `processorFailedRecords / filtered` | 处理失败和主动过滤分别计数 |
+| `reservedSlotsPerOutput / reservedBytesPerOutput` | 每个挂载出口尚未兑现的预留量，已计入逻辑预算 |
+| `routingMatchedRecords / routingFallbackRecords` | 条件路由的规则命中与兜底记录 |
+| `routingSelectedCopies / routingDeselectedCopies` | 两者之和等于参与路由的记录数乘以挂载出口数 |
+| `routingDeduplicatedCopies / routingFailedCopies` | 重复规则命中省去的副本、目标构建失败的副本，分别累计 |
 
 每个共享 Destination 的 `sendCalls`、`lastSendDurationMs`、`totalSendDurationMs`、
 `maxSendDurationMs` 为十进制字符串；`activeSends` 是整数，包含正在等待发送锁的调用。

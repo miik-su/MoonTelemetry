@@ -1,5 +1,7 @@
 # Validation records
 
+[0.1.7 focused checks and mixed metric types](results/0.1.7/README.md) cover admission, routing and bounded final export.
+
 [0.1.6 release and installed package checks](results/0.1.6/README.md) include both main runs and the independent Native consumer.
 
 ## Shutdown during Retry-After (post-0.1.5 source)

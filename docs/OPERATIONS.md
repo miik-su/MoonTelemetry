@@ -92,6 +92,12 @@ Keep these logs private; they contain network addresses.
 
 ## Queues and delivery
 
+After peer checks and path selection, protected enabled endpoints verify
+the token before method, media, encoding and body validation. Unknown paths
+and disabled health endpoints still return 404. For bodies of at least 256 KiB
+the receiver yields before decode and again on success before submission.
+The time budget detects overruns after synchronous parsing and cannot interrupt it.
+
 Each pipeline owns an input queue and one queue per exporter attachment.
 Defaults are 64 batches / 32 MiB per queue. Matching-pipeline input admission is
 atomic: any full input rejects the request with 503. A full output queue drops
@@ -99,10 +105,14 @@ that destination's copy and increments overflowDropped; healthy outputs continue
 Distinct destinations run independently. A shared destination serializes all
 sends, including custom exporters, and reuses HTTP connections.
 
-`service.delivery_policy` defaults to `best_effort`. `reject_on_overload` also
-rejects admission with 503 when an attached output is already full or draining.
-This is early load shedding, not reserved output capacity: concurrent admission,
-processor expansion, later failures and crashes can still lose accepted copies.
+`service.delivery_policy` defaults to `best_effort`. With `reject_on_overload`,
+the service atomically reserves one slot and the initial encoded packet bytes
+on every attached output, including potential fallback destinations. In-flight
+work and outstanding reservations count against capacity. Insufficient space
+or logical memory returns 503 and rolls back admission across matching pipelines.
+Reservations persist until staging, filtering, failure or shutdown. Small inputs
+hold separate slots while batching, so a timeout may flush before the size limit.
+Expansion beyond reserved bytes, downstream failures and crashes can still lose copies.
 Neither mode is durable or guarantees all destinations receive an HTTP-200 input.
 Durable queues and durable at-least-once delivery remain unsupported.
 
@@ -189,7 +199,8 @@ queue totals count copies, so they can exceed processed input records. A
 selection or re-encoding failure increments `routingFailedOutputs` and skips
 that target batch.
 
-Optional self metrics use a dedicated OTLP/HTTP destination and a single
-periodic snapshot. Monitor its failure statistics through `selfMetrics` in the
+Optional self metrics use a dedicated OTLP/HTTP destination and serialize
+periodic snapshots. An opt-in final send after drain has its own 1–5000 ms
+budget before exporter close. Monitor its failure statistics through `selfMetrics` in the
 health response. The [configuration guide](ROUTING_AND_SELF_METRICS.md) explains
 fallback, memory accounting, instance identity and the shutdown boundary.

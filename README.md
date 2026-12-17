@@ -4,7 +4,9 @@
 
 MoonBit Native 可观测性 Collector：独立接收 Logs、Metrics、Traces，按顺序处理，
 通过独立有界队列转发到 Debug、轮转 JSONL 文件和 OTLP/HTTP 目标。
-[**MoonTelemetry 0.1.6（实验性）**](https://mooncakes.io/docs/miik-su/moontelemetry%400.1.6) 修复了停机排空时可能提前重发的问题。
+**MoonTelemetry 0.1.7（实验性）** 在严格过载模式下为每个出口预留槽位与原始包字节。
+启用令牌后，已开放的端点先鉴权再检查方法及媒体类型。路由新增选中、未选中和失败副本统计。
+停机前可用 `service.self_metrics.final_timeout_ms` 限时发送最终快照，默认关闭。
 排空期间保留原有重试次数、等待时间和导出期限，CLI 将最终统计写到标准错误流。
 详见[停机与交付边界](docs/OPERATIONS.md)和 [0.1.6 发布、安装及 SIGTERM 验证](docs/results/0.1.6/README.md)。
 历史 [24 小时合成负载报告](docs/results/0.1.5/README.md)对应 0.1.5。GitHub 提供源码归档，CLI 需自行编译。
@@ -112,7 +114,9 @@ OTLP 使用 `auth_token`，健康检查使用 `health_token`。
 条件路由与自身指标测试见 [0.1.4 验证页](docs/results/2026-11-22/README.md)。
 
 CI 对选定包、格式、生成接口、模型描述符、发行包和示例进行检查；独立工作流验证
-官方 Go Collector 互操作、覆盖反馈模糊测试与故障行为。**没有运行全量测试。**
+官方 Go Collector 互操作、覆盖反馈模糊测试与故障行为。macOS ARM64 另做 Native 冒烟检查。
+见 [0.1.7 关键回归及复杂 Metrics 数据](docs/results/0.1.7/README.md)。
+本轮未手动执行全量测试。需要时可在 [Native 扩展工作流](.github/workflows/native-extra.yml) 手动选择 `full_suite`。
 各项结果必须按源提交和日期解读，当前状态以相应提交的 Actions 结果为准。
 
 一个保留的历史例子：`89ed4eb` 在 Windows 同进程合成负载下运行一小时／32 客户端，

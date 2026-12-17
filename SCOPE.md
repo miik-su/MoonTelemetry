@@ -23,6 +23,13 @@ destination details. Optional process-wide self metrics use a dedicated
 OTLP/HTTP destination with fixed metric names and no per-record labels.
 See [routing and self metrics](docs/ROUTING_AND_SELF_METRICS.md).
 
+In 0.1.7 strict admission reserves the original packet size and one slot on
+every attached output. Processing can expand a packet beyond its reservation.
+Unselected destinations are counted separately from overflow and export loss.
+An optional final self-metrics send after drain adds up to 5 seconds of
+cooperative waiting. Large decodes yield before and after synchronous work.
+An individual decode remains non-preemptible.
+
 This 0.1.x project remains experimental. Volatile queues, bounded retries,
 logical memory budgets and rotating files do not provide durable delivery,
 exactly-once semantics, a hard RSS ceiling or a filesystem security boundary.

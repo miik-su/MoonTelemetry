@@ -25,7 +25,8 @@ Logs、Span、指标点分别在处理与 Batch 之后匹配。每条记录发�
 `overflowDropped` 分别按目标副本计数。`routingFailedOutputs` 记录无法构建的
 目标批次；失败目标不会收到原始未筛选数据。路由消耗额外工作预算。
 
-`reject_on_overload` 在入队前保守检查所有挂载目标，此时尚未执行处理和条件匹配。
+`reject_on_overload` 在入队前为所有挂载目标各预留一个槽位及原始编码包字节，
+计入逻辑预算，批处理期间保留至出批。处理后体积增长仍可能导致出口溢出。
 目标暂时拥堵可能拒收一条本来会发往其他目标的记录。HTTP 200 仍表示易失输入入队。
 
 ## 自身指标
@@ -38,13 +39,19 @@ Logs、Span、指标点分别在处理与 Batch 之后匹配。每条记录发�
 发送到配置基址下的 `/v1/metrics`，支持 JSON 和 Protobuf。复用已有 HTTP 期限、
 重试和全局逻辑预算。自身快照不走业务队列，也不把该出口的发送数纳入下一次快照。
 请指向独立接收端，避免把指标经外部配置转发回同一实例。健康 JSON 的
-`selfMetrics` 提供诊断。退出时停止采样并取消在途发送，最后一次快照不保证送达。
+`selfMetrics` 提供诊断。退出时取消周期任务及在途发送。
+可选 `final_timeout_ms` 默认 0，启用时在排空结算后、关闭出口前另给 1–5000 毫秒，
+尝试发送一次快照，含出口重试耗时。运行时 `selfMetrics.finalStatus` 取值为
+`disabled / pending / sent / failed / timeout`。下游故障不会阻止退出，快照不保证送达。
 
 | 前缀 | 类型 | 含义 |
 | --- | --- | --- |
 | `moontelemetry.receiver.*` | 累计 Sum、活动连接 Gauge | 接收请求、成功、拒绝和超时；分类沿用接收统计 |
 | `moontelemetry.processor.*` | 累计 Sum | 处理、过滤与失败记录 |
 | `moontelemetry.routing.failed_outputs` | 累计 Sum | 无法构建的目标批次 |
+| `moontelemetry.routing.matched / fallback` | 累计 Sum | 命中规则或走兜底的记录数，每条记录只计一次 |
+| `moontelemetry.routing.selected / deselected` | 累计 Sum | 选中与未选中的记录和目标组合数，未选中属于正常分流 |
+| `moontelemetry.routing.deduplicated / failed_copies` | 累计 Sum | 同目标重复命中省去的副本数、构建失败的副本数，队列溢出另计 |
 | `moontelemetry.exporter.retry_attempts` | 累计 Sum | 业务出口再次调用 HTTP POST 的次数，不计首次请求和未执行的退避计划，不能证明请求已到达下游 |
 | `moontelemetry.exporter.failed_batches` | 累计 Sum | 业务出口最终失败批次，多个管线共享的出口只统计一次，两个计数均排除自身指标出口 |
 | `moontelemetry.output.*` | 累计 Sum、保留字节 Gauge | 目标副本与队列字节，跨目标汇总 |
@@ -54,6 +61,6 @@ Logs、Span、指标点分别在处理与 Batch 之后匹配。每条记录发�
 请求、目标、管线或用户遥测的标签。名称属于项目自身，不承诺与 Go Collector 的
 内部指标同名。模型按 [OTLP Metrics 数据模型](https://opentelemetry.io/docs/specs/otel/metrics/data-model/) 编码。
 
-自身指标采样在排空前停止。最后一个周期的 `output.shutdown_lost` 可能为零，
+周期采样在排空前停止。最后一个周期的 `output.shutdown_lost` 可能为零，
 最终统计请查看 [CLI 关闭事件](DATA_MODEL.md)。上述重试口径和关闭事件适用于
 0.1.5 之后的源码，已发布的 0.1.5 在进入退避时计数。
