@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.7
+
+- Reserve strict output capacity across input admission and batches. Authenticate enabled endpoints before method and media checks.
+- Reuse packets on broadcast-only pipelines, size batch inputs once and evaluate routing predicates once per record.
+- Expose selection, fallback, deduplication and failure counters. Add an opt-in post-drain self-metrics timeout (default off).
+- Add macOS Native checks and a mixed metric-type benchmark. Source users constructing SelfMetricsSpec directly must supply final_timeout_ms (0 preserves previous behavior).
+
 ## 0.1.6
 
 - Preserve in-flight exports, Retry-After waits, retry budgets and total deadlines during drain.
