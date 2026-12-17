@@ -356,3 +356,104 @@ pub fn select_records(
     ),
   )
 }
+
+///|
+pub struct RoutingCounts {
+  matched : Int64
+  fallback : Int64
+  duplicates : Int64
+  failed_outputs : Int64
+  failed_copies : Int64
+}
+
+///|
+/// Each target contains its rules and a fallback flag. Evaluate each rule
+/// once per record. Send one selected envelope per nonempty target, isolating
+/// callback errors and counting the affected copies.
+///
+/// ```mbt check
+/// test {
+///   let input = @data.from_json(Logs, {})
+///   let counts = @processor.route_records(input, [([], true)], (_, _) => ())
+///   assert_eq(counts.matched, 0L)
+/// }
+/// ```
+pub fn route_records(
+  input : @data.Envelope,
+  targets : Array[(Array[Filter], Bool)],
+  send : (Int32, @data.Envelope) -> Unit raise,
+) -> RoutingCounts raise {
+  guard targets.length() <= 16 && targets.any(t => t.1) else {
+    raise @component.Configuration(
+      "routing requires 1-16 targets and a fallback",
+    )
+  }
+  let payload = input.to_json()
+  let masks : Array[Int32] = []
+  let sizes = Array::make(targets.length(), 0L)
+  let mut matched = 0L
+  let mut fallback = 0L
+  let mut duplicates = 0L
+  let mut failed_outputs = 0L
+  let mut failed_copies = 0L
+  let mut defaults = 0
+  for i, t in targets {
+    if t.1 {
+      defaults = defaults | (1 << i)
+    }
+  }
+  // Traverse the same immutable payload in the same order for every target.
+  // Keep only a bit mask per record, never all output envelopes at once.
+  for i in 0..<targets.length() {
+    if i > 0 && sizes[i] == 0L {
+      continue
+    }
+    let mut cursor = 0
+    let selected = filter_walk(
+      payload,
+      (record, resource, signal) => {
+        if i == 0 {
+          let mut mask = 0
+          for j, target in targets {
+            let bit = 1 << j
+            for f in target.0 {
+              if f.rule.matches(record, resource, signal) {
+                if (mask & bit) != 0 {
+                  duplicates += 1L
+                }
+                mask = mask | bit
+              }
+            }
+          }
+          if mask == 0 {
+            fallback += 1L
+            mask = defaults
+          } else {
+            matched += 1L
+          }
+          masks.push(mask)
+          for j in 0..<sizes.length() {
+            if (mask & (1 << j)) != 0 {
+              sizes[j] += 1L
+            }
+          }
+        }
+        let keep = (masks[cursor] & (1 << i)) != 0
+        cursor += 1
+        keep
+      },
+      Json::array([]),
+      input.signal(),
+      true,
+    )
+    if sizes[i] > 0L {
+      send(i, @data.from_json(input.signal(), selected)) catch {
+        _ => {
+          failed_outputs += 1L
+          failed_copies += sizes[i]
+        }
+      }
+    }
+  }
+  { matched, fallback, duplicates, failed_outputs, failed_copies, }
+}

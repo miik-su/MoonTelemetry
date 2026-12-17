@@ -5,7 +5,11 @@ struct Route {
   outputs : Array[(@pipeline.Queue, @exporter.Destination)]
   shutdown_inflight : Array[Int64]
   batch : @processor.Batch?
-  selectors : Array[(Array[@processor.Filter], Array[@processor.Filter]?)]?
+  selectors : Array[(Array[@processor.Filter], Bool)]?
+  mut matched : Int64
+  mut fallback : Int64
+  mut duplicates : Int64
+  mut routing_failed_copies : Int64
   strict : Bool
   mut held_slots : Int32
   mut held_bytes : Int32
@@ -62,7 +66,6 @@ pub fn Runtime::new(config : @config.Config) -> Runtime raise {
   for spec in config.pipelines {
     workspace += config.queue_bytes.to_int64() * 3L
     let selectors = spec.routing.map(routing => {
-      let all_rules = routing.rules.map(rule => rule.1)
       spec.exporters.map(id => {
         (
           routing.rules.filter_map(rule => {
@@ -72,11 +75,7 @@ pub fn Runtime::new(config : @config.Config) -> Runtime raise {
               None
             }
           }),
-          if routing.default_exporters.contains(id) {
-            Some(all_rules)
-          } else {
-            None
-          },
+          routing.default_exporters.contains(id),
         )
       })
     })
@@ -118,6 +117,10 @@ pub fn Runtime::new(config : @config.Config) -> Runtime raise {
       outputs,
       batch,
       selectors,
+      matched: 0L,
+      fallback: 0L,
+      duplicates: 0L,
+      routing_failed_copies: 0L,
       strict: config.delivery_policy == "reject_on_overload",
       held_slots: 0,
       held_bytes: 0,
@@ -250,6 +253,12 @@ pub fn Runtime::health(self : Runtime) -> Json {
             "input": r.input.stats(),
             "filtered": Json::string(r.filtered.to_string()),
             "routingFailedOutputs": Json::string(r.routing_failures.to_string()),
+            "routingMatchedRecords": Json::string(r.matched.to_string()),
+            "routingFallbackRecords": Json::string(r.fallback.to_string()),
+            "routingDeduplicatedCopies": Json::string(r.duplicates.to_string()),
+            "routingFailedCopies": Json::string(
+              r.routing_failed_copies.to_string(),
+            ),
             "reservedSlotsPerOutput": Json::number(r.held_slots.to_double()),
             "reservedBytesPerOutput": Json::number(r.held_bytes.to_double()),
             "processorDropped": Json::string(r.dropped.to_string()),
@@ -305,31 +314,6 @@ fn Route::release_batch(self : Route) -> Unit {
 
 ///|
 fn emit(route : Route, packet : @pipeline.Packet) -> Unit {
-  if route.selectors is Some(selectors) {
-    let payload = packet.decode().to_json() catch {
-        _ => {
-          route.routing_failures += route.outputs.length().to_int64()
-          return
-        }
-      }
-    for i, pair in route.outputs {
-      let (rules, fallback) = selectors[i]
-      try {
-        let selected = @processor.select_records(
-          packet.signal,
-          payload,
-          rules,
-          fallback_unless?=fallback,
-        )
-        if selected.count() > 0 {
-          route.enqueue_output(pair.0, @pipeline.Packet::new(selected))
-        }
-      } catch {
-        _ => route.routing_failures += 1L
-      }
-    }
-    return
-  }
   for pair in route.outputs {
     route.enqueue_output(pair.0, packet)
   }
@@ -349,7 +333,21 @@ fn Route::enqueue_output(
 ///|
 fn stage(route : Route, input : @data.Envelope) -> Unit raise {
   if input.count() > 0 {
-    emit(route, @pipeline.Packet::new(input))
+    if route.selectors is Some(selectors) {
+      let counts = @processor.route_records(input, selectors, (i, selected) => {
+        route.enqueue_output(
+          route.outputs[i].0,
+          @pipeline.Packet::new(selected),
+        )
+      })
+      route.matched += counts.matched
+      route.fallback += counts.fallback
+      route.duplicates += counts.duplicates
+      route.routing_failed_copies += counts.failed_copies
+      route.routing_failures += counts.failed_outputs
+    } else {
+      emit(route, @pipeline.Packet::new(input))
+    }
   }
 }
 
@@ -364,7 +362,7 @@ async fn process_loop(runtime : Runtime, route : Route) -> Unit {
     match route.input.take() {
       Some(packet) => {
         let bytes = packet.body.length()
-        if route.spec.processors.is_empty() {
+        if route.spec.processors.is_empty() && route.selectors is None {
           route.release(1, bytes)
           if packet.count() > 0 {
             emit(route, packet)

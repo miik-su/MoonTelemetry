@@ -59,6 +59,10 @@ fn Runtime::self_metrics_snapshot(
   let mut filtered = 0L
   let mut processor_dropped = 0L
   let mut routing_failures = 0L
+  let mut matched = 0L
+  let mut fallback = 0L
+  let mut duplicates = 0L
+  let mut failed_copies = 0L
   let mut accepted_copies = 0L
   let mut delivered_copies = 0L
   let mut rejected_copies = 0L
@@ -81,6 +85,10 @@ fn Runtime::self_metrics_snapshot(
     filtered += route.filtered
     processor_dropped += route.dropped
     routing_failures += route.routing_failures
+    matched += route.matched
+    fallback += route.fallback
+    duplicates += route.duplicates
+    failed_copies += route.routing_failed_copies
     for output in route.outputs {
       let queue = output.0
       accepted_copies += queue.accepted
@@ -102,6 +110,10 @@ fn Runtime::self_metrics_snapshot(
       ("processor.filtered", "{record}", filtered),
       ("processor.failed", "{record}", processor_dropped),
       ("routing.failed_outputs", "{batch}", routing_failures),
+      ("routing.matched", "{record}", matched),
+      ("routing.fallback", "{record}", fallback),
+      ("routing.deduplicated", "{copy}", duplicates),
+      ("routing.failed_copies", "{copy}", failed_copies),
       ("exporter.retry_attempts", "{attempt}", retry_attempts),
       ("exporter.failed_batches", "{batch}", failed_batches),
       ("output.accepted", "{copy}", accepted_copies),

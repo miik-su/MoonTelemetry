@@ -153,6 +153,23 @@ test "resource predicates apply to five metric branches and valid spans" {
     let signal = input.signal()
     let json = input.to_json()
     assert_eq(@processor.select_records(signal, json, [rule]).to_json(), json)
+    let copies = []
+    let counts = @processor.route_records(
+      input,
+      [([rule, rule], false), ([rule], false), ([], true)],
+      (index, selected) => {
+        if index == 0 {
+          raise @component.Configuration("failed target")
+        }
+        copies.push(selected.to_json())
+      },
+    )
+    assert_eq(copies, [json])
+    assert_eq(counts.matched, input.count().to_int64())
+    assert_eq(counts.duplicates, counts.matched)
+    assert_eq(counts.failed_copies, counts.matched)
+    assert_eq(counts.failed_outputs, 1L)
+    assert_eq(counts.fallback, 0L)
     assert_eq(
       @processor.select_records(signal, json, [], fallback_unless=[rule]).to_json(),
       @data.from_json(signal, {}).to_json(),
