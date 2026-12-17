@@ -44,10 +44,13 @@ pub fn Batch::push(
   input : @data.Envelope,
   now~ : Int64,
 ) -> Array[@data.Envelope] raise {
-  guard self.can_accept(input) else {
-    raise @component.Backpressure("batch request exceeds byte budget")
+  guard input.signal() == self.signal else {
+    raise @component.Backpressure("batch signal mismatch")
   }
   let bytes = input.encode(json=false).length()
+  guard bytes <= self.max_bytes else {
+    raise @component.Backpressure("batch request exceeds byte budget")
+  }
   let out = []
   if self.bytes > self.max_bytes - bytes {
     if self.flush() is Some(e) {

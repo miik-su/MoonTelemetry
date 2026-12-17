@@ -6,7 +6,11 @@ struct Route {
   shutdown_inflight : Array[Int64]
   batch : @processor.Batch?
   selectors : Array[(Array[@processor.Filter], Array[@processor.Filter]?)]?
-  pending : Array[@pipeline.Packet]
+  strict : Bool
+  mut held_slots : Int32
+  mut held_bytes : Int32
+  mut batch_slots : Int32
+  mut batch_bytes : Int32
   mut complete : Bool
   mut filtered : Int64
   mut routing_failures : Int64
@@ -114,7 +118,11 @@ pub fn Runtime::new(config : @config.Config) -> Runtime raise {
       outputs,
       batch,
       selectors,
-      pending: [],
+      strict: config.delivery_policy == "reject_on_overload",
+      held_slots: 0,
+      held_bytes: 0,
+      batch_slots: 0,
+      batch_bytes: 0,
       complete: false,
       filtered: 0L,
       routing_failures: 0L,
@@ -166,11 +174,28 @@ pub fn Runtime::submit(
     raise @component.NotConfigured
   }
   let packet = @pipeline.Packet::new(input)
-  if self.config.delivery_policy == "reject_on_overload" &&
-    routes.any(r => r.outputs.any(pair => !pair.0.can_accept(packet))) {
-    raise @component.Backpressure(
-      "an attached output is already full or draining",
-    )
+  // No suspension between preflight, budget charge and input fanout.
+  let bytes = packet.body.length()
+  if self.config.delivery_policy == "reject_on_overload" {
+    let mut charge = 0L
+    for r in routes {
+      if r.outputs.any(pair => !r.fits(pair.0, bytes)) {
+        raise @component.Backpressure(
+          "attached output capacity reserved or full",
+        )
+      }
+      charge += bytes.to_int64() * r.outputs.length().to_int64()
+    }
+    guard self.budget.reserve(charge) else {
+      raise @component.Backpressure("output reservation exceeds memory budget")
+    }
+    errdefer self.budget.release(charge)
+    @pipeline.Fanout::new(routes.map(r => r.input)).submit(packet)
+    for r in routes {
+      r.held_slots += 1
+      r.held_bytes += bytes
+    }
+    return 0
   }
   @pipeline.Fanout::new(routes.map(r => r.input)).submit(packet)
   0
@@ -225,6 +250,8 @@ pub fn Runtime::health(self : Runtime) -> Json {
             "input": r.input.stats(),
             "filtered": Json::string(r.filtered.to_string()),
             "routingFailedOutputs": Json::string(r.routing_failures.to_string()),
+            "reservedSlotsPerOutput": Json::number(r.held_slots.to_double()),
+            "reservedBytesPerOutput": Json::number(r.held_bytes.to_double()),
             "processorDropped": Json::string(r.dropped.to_string()),
             "processedRecords": Json::string(r.processed.to_string()),
             "processorFailedRecords": Json::string(r.dropped.to_string()),
@@ -251,6 +278,32 @@ pub fn Runtime::health(self : Runtime) -> Json {
 }
 
 ///|
+fn Route::fits(self : Route, q : @pipeline.Queue, bytes : Int32) -> Bool {
+  q.accepting &&
+  self.held_slots + q.length + (if q.inflight is Some(_) { 1 } else { 0 }) <
+  q.slots.length() &&
+  bytes <= q.max_bytes - q.bytes - self.held_bytes
+}
+
+///|
+fn Route::release(self : Route, slots : Int32, bytes : Int32) -> Unit {
+  if self.strict {
+    self.held_slots -= slots
+    self.held_bytes -= bytes
+    self.input.budget.release(
+      bytes.to_int64() * self.outputs.length().to_int64(),
+    )
+  }
+}
+
+///|
+fn Route::release_batch(self : Route) -> Unit {
+  self.release(self.batch_slots, self.batch_bytes)
+  self.batch_slots = 0
+  self.batch_bytes = 0
+}
+
+///|
 fn emit(route : Route, packet : @pipeline.Packet) -> Unit {
   if route.selectors is Some(selectors) {
     let payload = packet.decode().to_json() catch {
@@ -269,7 +322,7 @@ fn emit(route : Route, packet : @pipeline.Packet) -> Unit {
           fallback_unless?=fallback,
         )
         if selected.count() > 0 {
-          enqueue_output(pair.0, @pipeline.Packet::new(selected))
+          route.enqueue_output(pair.0, @pipeline.Packet::new(selected))
         }
       } catch {
         _ => route.routing_failures += 1L
@@ -278,13 +331,17 @@ fn emit(route : Route, packet : @pipeline.Packet) -> Unit {
     return
   }
   for pair in route.outputs {
-    enqueue_output(pair.0, packet)
+    route.enqueue_output(pair.0, packet)
   }
 }
 
 ///|
-fn enqueue_output(queue : @pipeline.Queue, packet : @pipeline.Packet) -> Unit {
-  if !queue.push(packet) {
+fn Route::enqueue_output(
+  self : Route,
+  queue : @pipeline.Queue,
+  packet : @pipeline.Packet,
+) -> Unit {
+  if !self.fits(queue, packet.body.length()) || !queue.push(packet) {
     queue.record_overflow(packet)
   }
 }
@@ -292,23 +349,31 @@ fn enqueue_output(queue : @pipeline.Queue, packet : @pipeline.Packet) -> Unit {
 ///|
 fn stage(route : Route, input : @data.Envelope) -> Unit raise {
   if input.count() > 0 {
-    route.pending.push(@pipeline.Packet::new(input))
+    emit(route, @pipeline.Packet::new(input))
   }
 }
 
 ///|
 async fn process_loop(runtime : Runtime, route : Route) -> Unit {
   for ;; {
-    while !route.pending.is_empty() {
-      emit(route, route.pending[0])
-      let _ = route.pending.remove(0)
-    }
     if route.batch is Some(batch) && batch.tick(now=@async.now()) is Some(out) {
+      route.release_batch()
       stage(route, out)
       continue
     }
     match route.input.take() {
       Some(packet) => {
+        let bytes = packet.body.length()
+        if route.spec.processors.is_empty() {
+          route.release(1, bytes)
+          if packet.count() > 0 {
+            emit(route, packet)
+          }
+          route.input.finish()
+          route.processed += packet.count().to_int64()
+          continue
+        }
+        let mut held = true
         let mut failed_component = route.spec.id
         let mut error_class = "decode_error"
         try {
@@ -326,17 +391,38 @@ async fn process_loop(runtime : Runtime, route : Route) -> Unit {
           route.filtered += (packet.count() - input.count()).max(0).to_int64()
           failed_component = route.spec.id
           error_class = "batch_or_encoding_error"
-          if route.batch is Some(batch) {
-            for out in batch.push(input, now=@async.now()) {
+          if input.count() == 0 {
+            route.release(1, bytes)
+            held = false
+          } else if route.batch is Some(batch) {
+            let flushed = batch.push(input, now=@async.now())
+            // A byte-limit flush can emit the previous batch while keeping
+            // this request pending. A size flush can also emit both.
+            if !flushed.is_empty() {
+              route.release_batch()
+            }
+            if batch.pending.is_empty() {
+              route.release(1, bytes)
+            } else if route.strict {
+              route.batch_slots += 1
+              route.batch_bytes += bytes
+            }
+            held = false
+            for out in flushed {
               stage(route, out)
             }
           } else {
+            route.release(1, bytes)
+            held = false
             stage(route, input)
           }
           route.input.finish()
           route.processed += input.count().to_int64()
         } catch {
           _ => {
+            if held {
+              route.release(1, bytes)
+            }
             route.last_failure_component = failed_component
             route.last_failure_class = error_class
             route.last_failure_ms = @env.now().reinterpret_as_int64()
@@ -348,6 +434,7 @@ async fn process_loop(runtime : Runtime, route : Route) -> Unit {
       None => {
         if runtime.draining {
           if route.batch is Some(batch) && batch.flush() is Some(out) {
+            route.release_batch()
             stage(route, out)
             continue
           }
@@ -546,10 +633,7 @@ async fn Runtime::run_inner(self : Runtime, stop_after_ms? : Int32) -> Unit {
       if route.batch is Some(batch) && batch.flush() is Some(e) {
         route.shutdown_lost += e.count().to_int64()
       }
-      for p in route.pending {
-        route.shutdown_lost += p.count().to_int64()
-      }
-      route.pending.clear()
+      route.release(route.held_slots, route.held_bytes)
       for i, pair in route.outputs {
         if pair.0.inflight is Some(packet) {
           route.shutdown_inflight[i] = packet.count().to_int64()
