@@ -76,6 +76,18 @@ async fn main {
     let manifest = @fs.read_file(manifest_path).text()
     for key in ["version","license","repository"] { assert_eq(Json::string(field(manifest,key)),p[key],msg=name+" "+key) }
     assert_eq(field(manifest,"name"),name)
+    if name == "moonbitlang/protobuf" {
+      // Offline guard. A new pin requires a human comparison with upstream.
+      let reviewed = "0.1.3"
+      let revision = "a8d6d4ec01d4406489c48c34c79e043d90105d8c"
+      assert_eq(version,reviewed,msg="review upstream protobuf manifest, LICENSE and exception before changing the pin")
+      let notices = @fs.read_file("THIRD_PARTY_NOTICES.md").text()
+      assert_true(notices.contains(name+"@"+version),msg="protobuf license review version missing")
+      let base = field(manifest,"repository")+"/blob/"+revision+"/"
+      for path in ["lib/moon.mod","LICENSE"] {
+        assert_true(notices.contains(base+path),msg="missing pinned protobuf review link: "+path)
+      }
+    }
     for dependency in imports(manifest) { assert_true(allowed.contains(dependency),msg="unapproved transitive dependency: "+dependency) }
     let archive = moon_home + "/registry/cache/" + name + "/" + version + ".zip"
     assert_true(@fs.exists(archive),msg="registry archive missing; sync project dependencies before checking: " + name)

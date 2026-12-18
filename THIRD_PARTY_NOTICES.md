@@ -22,6 +22,15 @@ The protobuf runtime module declares the LLVM exception even though individual
 source headers mention Apache-2.0. Its published package does not contain a root
 LICENSE; the upstream repository's LICENSE includes the exception text below.
 
+Review for `moonbitlang/protobuf@0.1.3` used the upstream
+[runtime manifest](https://github.com/moonbitlang/protoc-gen-mbt/blob/a8d6d4ec01d4406489c48c34c79e043d90105d8c/lib/moon.mod)
+and [license](https://github.com/moonbitlang/protoc-gen-mbt/blob/a8d6d4ec01d4406489c48c34c79e043d90105d8c/LICENSE)
+at the same revision. The manifest declares the pinned version and license.
+The LLVM exception below matches the upstream wording. This comparison
+does not establish that the registry archive was built from that revision.
+Recheck both files when updating the dependency, including any license
+that a new archive supplies.
+
 The SDK golden fixtures under tests/fixtures were copied from upstream 0.1.8
 integration tests; see tests/fixtures/README.md. Architecture references to the
 Go OpenTelemetry Collector are design references, not copied source.
