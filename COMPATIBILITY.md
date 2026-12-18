@@ -62,6 +62,9 @@ the signal response. Empty protobuf is valid; empty JSON is invalid. Response
 reads default to 4 MiB and can be configured up to 64 MiB per exporter.
 429/502/503/504 and transport failures can retry. Retry-After supports seconds
 and IMF-fixdate, capped at one hour; retries include bounded random jitter.
+HTTP dates are compared to Unix wall time as described by
+[RFC 9110 §10.2.3](https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3).
+Attempt and delivery deadlines use the process's monotonic timer.
 Each exporter also has an overall deadline (including lock wait and backoff),
 an attempt deadline and a maximum retry delay. A server-requested delay that
 cannot fit is abandoned rather than retried early. See the configuration

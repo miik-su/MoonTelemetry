@@ -1,4 +1,10 @@
 ///|
+test "Retry-After defaults to Unix time for HTTP dates" {
+  assert_eq(@exporter.retry_after("Sat, 01 Jan 2000 00:00:00 GMT"), 0)
+  assert_eq(@exporter.retry_after("Fri, 31 Dec 9999 23:59:59 GMT"), 3600000)
+}
+
+///|
 test "OTLP retries only retryable statuses and delay is capped" {
   assert_eq(@exporter.retry_after("2"), 2000)
   assert_eq(@exporter.retry_after("999999999999999999999999999"), 3600000)

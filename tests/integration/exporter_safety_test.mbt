@@ -143,6 +143,7 @@ async test "file failures report safe categories and rejected records" {
   let missing = @exporter.Destination::new(
     File(dir + "/missing/private-name.jsonl"),
   )
+  let before_failure = @env.now().reinterpret_as_int64()
   assert_true(
     try {
       let _ = missing.send(input)
@@ -155,6 +156,12 @@ async test "file failures report safe categories and rejected records" {
     abort("missing failure stats")
   }
   assert_eq(failed.get("lastErrorClass"), Some(Json::string("file_io_error")))
+  guard failed.get("lastFailureUnixMs") is Some(String(at)) else {
+    abort("missing Unix failure timestamp")
+  }
+  let timestamp = @string.parse_int64(at)
+  assert_true(timestamp >= before_failure - 5000L)
+  assert_true(timestamp <= @env.now().reinterpret_as_int64() + 5000L)
   assert_eq(failed.get("failedBatches"), Some(Json::string("1")))
   assert_eq(
     failed.get("rejectedRecords"),
