@@ -118,10 +118,32 @@ pub fn Batch::flush(self : Batch) -> @data.Envelope? raise {
       }
     }
   }
+  ignore(self.discard())
+  Some(result)
+}
+
+///|
+/// Drop buffered envelopes without merging or encoding them. Returns the
+/// number of records discarded. The batch can be reused afterwards.
+///
+/// ```mbt check
+/// test {
+///   let batch = @processor.Batch::new(
+///     Logs,
+///     size=10,
+///     timeout_ms=100,
+///     max_bytes=1024,
+///   )
+///   assert_eq(batch.discard(), 0)
+/// }
+/// ```
+pub fn Batch::discard(self : Batch) -> Int32 {
+  let records = self.records
   self.pending.clear()
   self.records = 0
   self.bytes = 0
-  Some(result)
+  self.since = 0L
+  records
 }
 
 ///|

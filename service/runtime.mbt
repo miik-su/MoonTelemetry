@@ -15,6 +15,7 @@ struct Route {
   strict : Bool
   mut held_slots : Int32
   mut held_bytes : Int32
+  // Batch reservations are a subset of held slots and bytes.
   mut batch_slots : Int32
   mut batch_bytes : Int32
   mut complete : Bool
@@ -323,6 +324,17 @@ fn Route::release_batch(self : Route) -> Unit {
   self.release(self.batch_slots, self.batch_bytes)
   self.batch_slots = 0
   self.batch_bytes = 0
+}
+
+///|
+fn Route::discard_pending(self : Route) -> Unit {
+  self.input.discard_all()
+  if self.batch is Some(batch) {
+    self.shutdown_lost += batch.discard().to_int64()
+  }
+  // Subtract batched holds first, then release only the remaining inputs.
+  self.release_batch()
+  self.release(self.held_slots, self.held_bytes)
 }
 
 ///|
@@ -645,11 +657,7 @@ async fn Runtime::run_inner(self : Runtime, stop_after_ms? : Int32) -> Unit {
     }
     // All workers have joined. Only interrupted work remains to account for.
     for route in self.routes {
-      route.input.discard_all()
-      if route.batch is Some(batch) && batch.flush() is Some(e) {
-        route.shutdown_lost += e.count().to_int64()
-      }
-      route.release(route.held_slots, route.held_bytes)
+      route.discard_pending()
       for i, pair in route.outputs {
         if pair.0.inflight is Some(packet) {
           route.shutdown_inflight[i] = packet.count().to_int64()
