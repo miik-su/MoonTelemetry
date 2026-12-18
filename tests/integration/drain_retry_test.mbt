@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 async fn check_drain_retry(budget : Int32, stall : Bool) -> Unit {
   let sink = @http.Server(@socket.Addr::new(2130706433U, 0))

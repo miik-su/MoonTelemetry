@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 fn has_bytes(haystack : Bytes, needle : Bytes) -> Bool {
   for start in 0..<(haystack.length() - needle.length() + 1).max(0) {

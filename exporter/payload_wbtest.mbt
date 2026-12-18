@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 test "JSON output counts escapes, UTF-8 and nesting before serialization" {
   let sample : Json = {

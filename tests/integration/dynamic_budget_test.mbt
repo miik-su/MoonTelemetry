@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 async test "32 small simultaneous requests fit a budget below one maximum body" {
   let server = @http.Server(@socket.Addr::new(2130706433U, 0))

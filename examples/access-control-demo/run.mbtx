@@ -9,6 +9,9 @@ import {
 }
 ----
 
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 async fn request(url : String, path : String, token : String, body? : Bytes) -> Int {
   let client = @http.Client(url)

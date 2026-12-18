@@ -5,6 +5,9 @@ import {
 }
 ----
 
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 async fn main {
   let base = ".mooncakes/moonbit-community/opentelemetry/protocol/"
   let definitions : Map[String,String] = Map([])

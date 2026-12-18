@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 async test "stalled destination overflows independently while file delivery continues" {
   let dir = @fs.tmpdir(prefix="moontelemetry-isolation-")

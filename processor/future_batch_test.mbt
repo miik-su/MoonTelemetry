@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 test "batch preserves future enums in mixed input" {
   let batch = @processor.Batch::new(

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 test "three signals preserve protobuf and JSON round trips" {
   for name in ["logs", "metrics", "traces"] {

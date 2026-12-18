@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 async test "container profile requires tokens and budgets all three signal workspaces" {
   let source = @fs.read_file("examples/deployment/collector.json").text()

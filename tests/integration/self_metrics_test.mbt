@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 fn metric_by_name(payload : Json, name : String) -> Json {
   guard payload is Object(root) &&

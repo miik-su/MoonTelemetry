@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 // Preflight lengths before entering the generated decoder. Its top-level reader
 // treats EOF in a field as end-of-message, so truncated input needs this guard.

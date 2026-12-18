@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 // Scan before recursive JSON parsing; delimiters inside strings do not count.
 fn validate_json_text(text : String, limits : Limits) -> Unit raise DataError {

@@ -6,6 +6,9 @@ import {
 }
 ----
 
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 async fn main {
   let module_text = @fs.read_file("moon.mod").text()
   let lines = module_text.split("\n").filter(s => s.trim().has_prefix("version = ")).collect()
@@ -13,5 +16,6 @@ async fn main {
   let value = lines[0].trim().to_owned().split(" = ").collect()[1].to_owned()
   let version : String = @json.from_json(@json.parse(value))
   let quoted = Json::string(version).stringify()
-  @fs.write_file("core/component/version.generated.mbt","///|\n// Generated from moon.mod by tools/generate_metadata.mbtx.\npub fn version() -> String {\n  "+quoted+"\n}\n")
+  let header = "// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors\n// SPDX-License-Identifier: Apache-2.0\n\n"
+  @fs.write_file("core/component/version.generated.mbt",header+"///|\n// Generated from moon.mod by tools/generate_metadata.mbtx.\npub fn version() -> String {\n  "+quoted+"\n}\n")
 }

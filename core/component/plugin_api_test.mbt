@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 test "unsupported plugin API never reserves a name or calls a factory" {
   let factories = @component.Factories::new()

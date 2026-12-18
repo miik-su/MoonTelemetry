@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 test "CLI commands reject missing paths and unknown arguments" {
   assert_eq(@cli.parse(["run", "--config", "config.json"]), Run("config.json"))

@@ -8,6 +8,9 @@ import {
 }
 ----
 
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 fn count(value : Json) -> Int64 {
   guard value is String(text) else { abort("missing decimal count") }

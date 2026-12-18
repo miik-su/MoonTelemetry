@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 #cfg(all(target="native", not(platform="windows")))
 async test "actual ENOSPC write failure is counted without leaking budget" {

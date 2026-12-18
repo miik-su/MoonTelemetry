@@ -7,6 +7,9 @@ import {
 }
 ----
 
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 async fn main {
   let raw = @fs.read_file("_build/ci-benchmark.json").text()

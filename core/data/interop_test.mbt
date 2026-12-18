@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 test "AnyValue preserves typed oneofs instead of guessing from strings" {
   let values : Array[Json] = [

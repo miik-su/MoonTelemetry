@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 async test "real HTTP logs reach JSONL after timed batch drain" {
   let directory = @fs.tmpdir(prefix="moontelemetry-test-")

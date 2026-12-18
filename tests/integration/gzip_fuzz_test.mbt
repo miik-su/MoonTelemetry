@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 async test "deterministic gzip mutations remain bounded without panic" {
   let reader = @io.MemoryReader(async fn(writer) {

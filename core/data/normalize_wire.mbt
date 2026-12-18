@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 // Normalize unpacked repeated primitives before invoking the pinned decoder.
 fn normalize_wire(

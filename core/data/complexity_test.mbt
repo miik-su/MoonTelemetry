@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 test "attribute and record count limits reject before model construction" {
   let attrs : Array[Json] = Array::make(257, {

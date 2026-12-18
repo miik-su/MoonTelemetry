@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 test "fanout admission is atomic and inflight retains budget" {
   let a = @pipeline.Queue::new(capacity=1, max_bytes=4096)

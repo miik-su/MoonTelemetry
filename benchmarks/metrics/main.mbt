@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 async fn main {
   let fixture = @fs.read_file("tests/fixtures/expanded/metrics.json").binary()

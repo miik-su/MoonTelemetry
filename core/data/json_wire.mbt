@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 // OTLP JSON field dispatch for the pinned upstream models. This adapter keeps
 // oneof field identity: upstream 0.1.8 FromJson guesses by value shape.

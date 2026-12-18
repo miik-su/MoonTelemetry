@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 #cfg(not(platform="windows"))
 async test "telemetry files stay private and an existing broad mode is rejected" {

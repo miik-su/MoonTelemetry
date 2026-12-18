@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 test "HTTP dates use Unix epoch and accept all three wire forms" {
   let utc = 784111777000L

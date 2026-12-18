@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 fn log_with_severity_varint(value : UInt64) -> Bytes raise {
   let record = @buffer.Buffer()

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 // Preserve the parser's original numeric lexeme; never round through Double.
 fn integer_json(value : Json) -> Json raise DataError {

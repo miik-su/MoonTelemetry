@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 #include <stdint.h>
 #include <moonbit.h>
 #if defined(_WIN32)

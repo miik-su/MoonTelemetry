@@ -9,6 +9,9 @@ import {
 }
 ----
 
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 #cfg(platform="windows")
 fn windows() -> Bool { true }
@@ -57,6 +60,15 @@ async fn main {
       abort("unexpected sensitive/generated package entry: "+path)
     }
     if !path.has_suffix("/") { files.push(path) }
+    if path.has_suffix(".mbt") || path.has_suffix(".mbtx") || path.has_suffix(".c") {
+      let source = @fs.read_file(path).text().replace_all(old="\r\n", new="\n")
+      let header = "// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors\n// SPDX-License-Identifier: Apache-2.0\n"
+      let body = if path.has_suffix(".mbtx") {
+        // Scripts start with a MoonBit module import block.
+        source.split("\n----\n").collect()[1].trim_start().to_owned()
+      } else { source }
+      assert_true(body.has_prefix(header), msg="missing project source license header: "+path)
+    }
   }
   for required in ["moon.mod","README.md","LICENSE","NOTICE","THIRD_PARTY_NOTICES.md","extensions/memory/rss.c","tests/fixtures/README.md","tests/fixtures/expanded/README.md","tests/fuzz-corpus/README.md","examples/codec-demo/main.mbt"] {
     assert_true(files.contains(required),msg="required distribution entry absent: "+required)

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 test "response decoding rejects truncated nested protobuf and accepts future JSON fields" {
   assert_true(

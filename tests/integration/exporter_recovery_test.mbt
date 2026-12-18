@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 async test "OTLP reconnects after real connection loss without losing later batches" {
   let server = @http.Server(@socket.Addr::new(2130706433U, 0))

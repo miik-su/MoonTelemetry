@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 pub fn file_path(value : String) -> String raise @component.CollectorError {
   if value.is_empty() {

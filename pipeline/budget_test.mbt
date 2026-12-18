@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 test "shared global budget rolls back fanout and retains inflight bytes" {
   let packet = @pipeline.Packet::new(

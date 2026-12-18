@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 test "failed reservation is atomic and release restores capacity" {
   let b = @component.MemoryBudget::new(100L)

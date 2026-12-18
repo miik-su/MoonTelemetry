@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 fn gauge(value : Json) -> @data.Envelope raise {
   @data.from_json(Metrics, {

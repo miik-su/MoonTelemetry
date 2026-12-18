@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 async test "header and total timeouts account for each idle request once" {
   for (header_ms, total_ms) in [(80, 1500), (1500, 80)] {

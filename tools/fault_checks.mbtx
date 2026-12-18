@@ -11,6 +11,9 @@ import {
 }
 ----
 
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 fn config(port : Int, file : String, batch_timeout_ms~ : Int = 600000) -> Json {
   { "receivers":{ "otlp":{ "port":Json::number(port.to_double()) } }, "processors":{ "batch":{ "size":1024,"timeout_ms":Json::number(batch_timeout_ms.to_double()),"max_bytes":65536 } }, "exporters":{ "file":{ "path":Json::string(file) } }, "service":{ "queue_bytes":65536,"shutdown_timeout_ms":2000,"pipelines":{ "logs":{ "receivers":["otlp"],"processors":["batch"],"exporters":["file"] } } } }

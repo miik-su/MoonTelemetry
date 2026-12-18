@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 async test "reject_on_overload refuses new admission when attached output is already full" {
   let target = @http.Server(@socket.Addr::new(2130706433U, 0))

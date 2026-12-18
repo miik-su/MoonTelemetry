@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 async fn main {
   @signal.set_global_cancellation_signals([SIGINT, SIGTERM, SIGBREAK])

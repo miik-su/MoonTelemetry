@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 test "unpacked histogram values normalize to packed equivalents" {
   let raw = @buffer.Buffer()

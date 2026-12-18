@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 /// Logical byte budget for the single cooperative Native event loop.
 /// Operations contain no suspension point; sharing across OS threads is unsupported.

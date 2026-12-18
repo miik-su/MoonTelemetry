@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 test "receiver routes exact OTLP paths and negotiates media type" {
   assert_true(@otlp.route("/v1/logs") is Some(Logs))

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 fn parse_self_metrics(value : Json?) -> SelfMetricsSpec? raise {
   guard value is Some(value) else { return None }

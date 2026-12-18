@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 test "batch threshold timeout and shutdown flush" {
   let b = @processor.Batch::new(Logs, size=2, timeout_ms=100, max_bytes=4096)

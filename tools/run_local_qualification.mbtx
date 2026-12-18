@@ -8,6 +8,9 @@ import {
 }
 ----
 
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 async fn git(args : Array[String]) -> String {
   let (code, output, _) = @process.collect_output("git", args[:], no_console_window=true)

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 /// Resolve existing parents before opening any listeners. Configuration is a
 /// trusted administrative input; this check is not a hostile-filesystem sandbox.

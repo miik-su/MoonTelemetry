@@ -21,3 +21,10 @@ Use the maintained issue/PR templates to state a concrete change and its focused
 evidence. Follow docs/MAINTENANCE.md, docs/THREAT_MODEL.md and docs/PLUGINS.md when
 changing protocol, trust or extension contracts. Review new dependencies/data
 sources before merging; package checks do not replace security/license review.
+
+Keep the project SPDX copyright and license lines on original MoonBit and C
+source files. In .mbtx scripts they follow the import block. Preserve third-party
+attribution separately. Before changing the protobuf pin, compare the upstream
+runtime manifest and LICENSE at a fixed revision against the archive, refresh
+the version and review links in THIRD_PARTY_NOTICES.md, and check the exception
+text. Run tools/check_dependencies.mbtx and tools/check_distribution.mbtx.

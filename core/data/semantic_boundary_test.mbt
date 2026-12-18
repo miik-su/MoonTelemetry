@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 test "structural metric forwarding does not silently repair business semantics" {
   let input = @data.from_json(Metrics, {

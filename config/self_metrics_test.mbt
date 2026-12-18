@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 test "self metrics require a dedicated OTLP exporter and bounded settings" {
   let config = (target : String, instance : String, interval : Int32) => {

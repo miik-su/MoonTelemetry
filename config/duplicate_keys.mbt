@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 // Check before the JSON parser can overwrite duplicate component IDs. Strings
 // are decoded with the standard parser so escaped spellings compare equally.

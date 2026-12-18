@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 extern "C" fn current_rss() -> Int64 = "moontelemetry_current_rss"
 

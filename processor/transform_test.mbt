@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 test "ordered transforms are isolated and resource is created" {
   let input = @data.from_json(Logs, {

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 test "metric protobuf nested lengths remain correct across zigzag boundaries" {
   for value in [-2147483648, -65, -64, -1, 0, 63, 64, 127, 2147483647] {

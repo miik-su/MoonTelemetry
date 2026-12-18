@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 async test "readiness reports lifecycle separately from liveness under identical auth" {
   let server = @http.Server(@socket.Addr::new(2130706433U, 0))

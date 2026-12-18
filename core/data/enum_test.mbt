@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 test "future enum numbers survive both encodings and transforms" {
   let negative = @data.from_json(Logs, {

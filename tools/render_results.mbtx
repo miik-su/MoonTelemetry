@@ -6,6 +6,9 @@ import {
 }
 ----
 
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 fn object(value : Json) -> Map[String, Json] {
   guard value is Object(fields) else { abort("expected result object") }

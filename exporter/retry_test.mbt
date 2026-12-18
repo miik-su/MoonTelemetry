@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 test "Retry-After defaults to Unix time for HTTP dates" {
   assert_eq(@exporter.retry_after("Sat, 01 Jan 2000 00:00:00 GMT"), 0)

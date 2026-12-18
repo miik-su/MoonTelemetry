@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 async test "excessive Retry-After abandons rather than retrying early or holding lock" {
   let server = @http.Server(@socket.Addr::new(2130706433U, 0))

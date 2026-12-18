@@ -9,6 +9,9 @@ import {
 }
 ----
 
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 fn field(source : String, key : String) -> String raise {
   let prefix = key + " = "

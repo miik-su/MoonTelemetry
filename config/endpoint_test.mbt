@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
 ///|
 test "endpoint parser validates authority and preserves base path" {
   let e = @config.endpoint("https://example.org:443/otlp/")
