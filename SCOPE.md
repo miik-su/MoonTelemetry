@@ -29,6 +29,11 @@ Unselected destinations are counted separately from overflow and export loss.
 An optional final self-metrics send after drain adds up to 5 seconds of
 cooperative waiting. Large decodes yield before and after synchronous work.
 An individual decode remains non-preemptible.
+Synchronous transforms share this limitation. The receiver checks
+`processing_timeout_ms` after decoding. An overrun can delay other connections
+before the receiver returns 503. Normal model re-encoding may drop unknown
+Protobuf fields. Metrics and traces receive structural checks only, as
+detailed in the [compatibility matrix](COMPATIBILITY.md).
 
 This 0.1.x project remains experimental. Volatile queues, bounded retries,
 logical memory budgets and rotating files do not provide durable delivery,

@@ -113,10 +113,13 @@ OTLP 使用 `auth_token`，健康检查使用 `health_token`。
 [部署、控制台和依赖校验](docs/results/2026-11-23/README.md)另有按提交保存的验证证据。
 条件路由与自身指标测试见 [0.1.4 验证页](docs/results/2026-11-22/README.md)。
 
-CI 对选定包、格式、生成接口、模型描述符、发行包和示例进行检查；独立工作流验证
-官方 Go Collector 互操作、覆盖反馈模糊测试与故障行为。macOS ARM64 另做 Native 冒烟检查。
+[主 CI](.github/workflows/ci.yml) 在 Ubuntu 和 Windows 逐包执行当前 12 个测试包，
+并核查格式、生成接口、模型描述符、发行包和示例。新增测试包需同步更新工作流。
+独立工作流验证官方 Go Collector 互操作、覆盖反馈模糊测试与故障行为。
+macOS ARM64 执行检查、构建、示例、Metrics 基准和路由及排空专项测试。
 见 [0.1.7 关键回归及复杂 Metrics 数据](docs/results/0.1.7/README.md)。
-本轮未手动执行全量测试。需要时可在 [Native 扩展工作流](.github/workflows/native-extra.yml) 手动选择 `full_suite`。
+整仓命令 `moon test --target native` 仅在手动选择 [Native 扩展工作流](.github/workflows/native-extra.yml)
+的 `full_suite` 时于 Ubuntu 执行。逐包 CI 与手动整仓运行分别记录。
 各项结果必须按源提交和日期解读，当前状态以相应提交的 Actions 结果为准。
 
 一个保留的历史例子：`89ed4eb` 在 Windows 同进程合成负载下运行一小时／32 客户端，

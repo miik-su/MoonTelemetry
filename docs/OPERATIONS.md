@@ -112,6 +112,9 @@ work and outstanding reservations count against capacity. Insufficient space
 or logical memory returns 503 and rolls back admission across matching pipelines.
 Reservations persist until staging, filtering, failure or shutdown. Small inputs
 hold separate slots while batching, so a timeout may flush before the size limit.
+Batch holds are included in each output's reservation total. Once workers have
+stopped, forced cleanup counts buffered records as lost without encoding them,
+releases their holds, then releases only the remaining input holds.
 Expansion beyond reserved bytes, downstream failures and crashes can still lose copies.
 Neither mode is durable or guarantees all destinations receive an HTTP-200 input.
 Durable queues and durable at-least-once delivery remain unsupported.
