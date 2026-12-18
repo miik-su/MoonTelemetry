@@ -25,6 +25,11 @@ Logs、Span、指标点分别在处理与 Batch 之后匹配。每条记录发�
 `overflowDropped` 分别按目标副本计数。`routingFailedOutputs` 记录无法构建的
 目标批次；失败目标不会收到原始未筛选数据。路由消耗额外工作预算。
 
+例如，一条记录同时命中 A 的两条规则和 B 的一条规则，且只挂载 A、B。
+此时 `routingSelectedCopies` 增加 2，`routingDeselectedCopies` 增加 0，
+`routingDeduplicatedCopies` 增加 1。若再挂载未命中的 C，只有未选中数增加到 1。
+去重统计同一目标的额外命中次数，不能计入未选中数或丢失数。
+
 `reject_on_overload` 在入队前为所有挂载目标各预留一个槽位及原始编码包字节，
 计入逻辑预算，批处理期间保留至出批。处理后体积增长仍可能导致出口溢出。
 目标暂时拥堵可能拒收一条本来会发往其他目标的记录。HTTP 200 仍表示易失输入入队。

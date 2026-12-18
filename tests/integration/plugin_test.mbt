@@ -45,6 +45,7 @@ async test "processor failure identifies component without exposing exception te
   })
   let health = runtime.health().stringify()
   assert_true(health.contains("\"processorFailedRecords\":\"1\""))
+  assert_true(health.contains("\"processorDropped\":\"1\""))
   assert_true(health.contains("\"lastFailureComponentId\":\"fail/private\""))
   assert_true(health.contains("\"lastErrorClass\":\"processor_error\""))
   assert_false(health.contains("synthetic-private-payload"))

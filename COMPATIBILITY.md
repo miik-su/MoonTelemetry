@@ -60,8 +60,11 @@ Slow headers, body stalls and total request duration are bounded.
 Successful outbound responses must match the selected media type and decode as
 the signal response. Empty protobuf is valid; empty JSON is invalid. Response
 reads default to 4 MiB and can be configured up to 64 MiB per exporter.
-429/502/503/504 and transport failures can retry. Retry-After supports seconds
-and IMF-fixdate, capped at one hour; retries include bounded random jitter.
+429/502/503/504 and transport failures can retry. Retry-After accepts integer
+delay seconds and all three [HTTP-date forms](https://www.rfc-editor.org/rfc/rfc9110.html#section-5.6.7):
+IMF-fixdate, RFC 850 with a two-digit year, and asctime. An RFC 850 date more
+than 50 years ahead is interpreted in the preceding century. Parsed delays are
+capped at one hour. Retries include bounded random jitter.
 HTTP dates are compared to Unix wall time as described by
 [RFC 9110 §10.2.3](https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3).
 Attempt and delivery deadlines use the process's monotonic timer.

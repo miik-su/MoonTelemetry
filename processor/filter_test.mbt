@@ -170,6 +170,15 @@ test "resource predicates apply to five metric branches and valid spans" {
     assert_eq(counts.failed_copies, counts.matched)
     assert_eq(counts.failed_outputs, 1L)
     assert_eq(counts.fallback, 0L)
+    // Every destination matches even though the first has two matching rules.
+    let all_selected = @processor.route_records(
+      input,
+      [([rule, rule], true), ([rule], false)],
+      (_, _) => (),
+    )
+    assert_eq(all_selected.selected_copies, 2L * input.count().to_int64())
+    assert_eq(all_selected.duplicates, input.count().to_int64())
+    assert_eq(all_selected.failed_copies, 0L)
     assert_eq(
       @processor.select_records(signal, json, [], fallback_unless=[rule]).to_json(),
       @data.from_json(signal, {}).to_json(),
