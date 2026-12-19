@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "kind": "published_module_consumer_check",
+  "date": "2026-12-19",
+  "module": "miik-su/moontelemetry",
+  "version": "0.1.8",
+  "sourceRevision": "9021744cdba60f4c456dea81c1896f827d1d8b70",
+  "githubTag": "v0.1.8",
+  "platform": "Windows",
+  "target": "native",
+  "publishHttpStatus": 200,
+  "publishedArchiveSha256": "69d2714f861b98743af0ca1525ad14e30c2bf871a2526f361fb654a602f24684",
+  "downloadedArchiveMatchesPublished": true,
+  "resolvedFromRegistry": true,
+  "commands": [
+    "moon add miik-su/moontelemetry@0.1.8",
+    "moon tree",
+    "moon run . --target native"
+  ],
+  "consumerOutput": "Verified 0.1.8, OTLP roundtrip and idempotent Batch::discard",
+  "collectorWorkingDirectory": ".mooncakes/miik-su/moontelemetry",
+  "collectorCommands": [
+    "moon run cmd/moontelemetry --target native -- version",
+    "moon build cmd/moontelemetry --target native --release",
+    "moon run examples/access-control-demo/run.mbtx --target native",
+    "moon test service/shutdown_reservation_wbtest.mbt --target native"
+  ],
+  "collectorVersion": "MoonTelemetry 0.1.8",
+  "accessControlDemoPassed": true,
+  "shutdownTests": {
+    "passed": 1,
+    "failed": 0
+  },
+  "passed": true
+}
