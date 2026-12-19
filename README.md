@@ -1,5 +1,7 @@
 # MoonTelemetry
 
+项目署名：[miik-su](https://github.com/miik-su)。
+
 [![Native key checks](https://github.com/miik-su/MoonTelemetry/actions/workflows/ci.yml/badge.svg)](https://github.com/miik-su/MoonTelemetry/actions/workflows/ci.yml)
 
 MoonBit Native 可观测性 Collector：独立接收 Logs、Metrics、Traces，按顺序处理，
