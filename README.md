@@ -6,7 +6,8 @@
 
 MoonBit Native 可观测性 Collector：独立接收 Logs、Metrics、Traces，按顺序处理，
 通过独立有界队列转发到 Debug、轮转 JSONL 文件和 OTLP/HTTP 目标。
-[**MoonTelemetry 0.1.7（实验性）**](https://mooncakes.io/docs/miik-su/moontelemetry%400.1.7) 在严格过载模式下为每个出口预留槽位与原始包字节。
+**MoonTelemetry 0.1.8（实验性）** 在强制停机时直接清理待出批记录，先释放批处理预留，再归还其余输入预留。
+详见 [0.1.8 验证和依赖来源](docs/results/0.1.8/README.md)。严格过载模式为每个出口预留槽位与原始包字节。
 启用令牌后，已开放的端点先鉴权再检查方法及媒体类型。路由新增选中、未选中和失败副本统计。
 停机前可用 `service.self_metrics.final_timeout_ms` 限时发送最终快照，默认关闭。
 排空期间保留原有重试次数、等待时间和导出期限，CLI 将最终统计写到标准错误流。

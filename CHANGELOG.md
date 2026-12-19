@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.8
+
+- Discard interrupted batches without re-encoding. Clear batch reservations before releasing remaining input holds.
+- Clarify HTTP dates, routing counters and legacy health aliases. Exercise wall-clock timestamps and shutdown accounting.
+- Add SPDX headers and record the pinned protobuf runtime file comparison.
+
 ## 0.1.7
 
 - Reserve strict output capacity across input admission and batches. Authenticate enabled endpoints before method and media checks.

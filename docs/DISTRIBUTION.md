@@ -1,6 +1,6 @@
 # 发布与使用
 
-当前源码版本为 0.1.7，目标为 Native。注册表模块为
+当前源码版本为 0.1.8，目标为 Native。注册表模块为
 [`miik-su/moontelemetry`](https://mooncakes.io/docs/miik-su/moontelemetry)。
 版本可用性以 Mooncakes 查询为准。历史版本见 [0.1.5 安装与负载验证](results/0.1.5/README.md)
 和 [0.1.4 发布核对](RELEASE_0.1.4.md)。历史结果不覆盖 0.1.6 的停机修复。
@@ -27,7 +27,7 @@ codec-demo 无需网络服务，直接验证公开协议 API 的 JSON→Protobuf
 在调用方模块执行：
 
 ```sh
-moon add miik-su/moontelemetry@0.1.7
+moon add miik-su/moontelemetry@0.1.8
 ```
 
 调用方 `moon.pkg`：
