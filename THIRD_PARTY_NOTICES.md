@@ -28,8 +28,11 @@ and [license](https://github.com/moonbitlang/protoc-gen-mbt/blob/a8d6d4ec01d4406
 at the same revision. The manifest declares the pinned version and license.
 The LLVM exception below matches the upstream wording. This comparison
 does not establish that the registry archive was built from that revision.
-Recheck both files when updating the dependency, including any license
-that a new archive supplies.
+Separately, all 49 registry archive files match the paths and Git blob IDs
+of [this upstream runtime tree](https://github.com/moonbitlang/protoc-gen-mbt/tree/07699802f6db381fa3795b7f820ad497017a5179/lib).
+Both revisions have the same LICENSE blob. See the [comparison record](docs/results/0.1.8/protobuf.json).
+This establishes file content equivalence only. Recheck the license, manifest
+and archive contents when updating the dependency.
 
 The SDK golden fixtures under tests/fixtures were copied from upstream 0.1.8
 integration tests; see tests/fixtures/README.md. Architecture references to the
