@@ -74,6 +74,24 @@ async fn main {
     assert_true(files.contains(required),msg="required distribution entry absent: "+required)
   }
   assert_true(@fs.read_file("LICENSE").text().contains("Apache License"))
+  // A new Native test directory must not silently fall out of package CI.
+  if @fs.exists(".github/workflows/ci.yml") {
+    let workflow = @fs.read_file(".github/workflows/ci.yml").text()
+    let tested : Map[String,Bool] = Map([])
+    let prefix = "- run: moon test --target native -p "
+    for line in workflow.split("\n") {
+      let command = line.trim().to_owned()
+      if command.has_prefix(prefix) { tested[command[prefix.length():].to_owned()] = true }
+    }
+    for file in files {
+      if file.has_suffix("_test.mbt") || file.has_suffix("_wbtest.mbt") {
+        let parts = file.split("/").map(p => p.to_owned()).collect()
+        ignore(parts.pop())
+        let dir = if parts.is_empty() { "." } else { parts.join("/") }
+        assert_true(tested.contains(dir),msg="missing Native CI test package: "+dir)
+      }
+    }
+  }
   assert_true(@fs.read_file("THIRD_PARTY_NOTICES.md").text().contains("LLVM-exception"))
   let (hash_code,hash_output,_)=if windows() { @process.collect_output("certutil",["-hashfile",archive,"SHA256"],no_console_window=true) } else { @process.collect_output("sha256sum",[archive],no_console_window=true) }
   assert_eq(hash_code,0)
