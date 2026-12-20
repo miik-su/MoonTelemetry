@@ -32,6 +32,9 @@ fn RequestMemory::reserve(
 
 ///|
 fn RequestMemory::release(self : RequestMemory) -> Unit {
+  if self.held == 0L {
+    return
+  }
   self.requests.release(self.held)
   self.global.release(self.held)
   self.held = 0L

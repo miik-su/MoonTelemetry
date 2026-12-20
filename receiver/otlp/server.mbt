@@ -220,7 +220,11 @@ async fn handle(
   attempt : RequestAttempt,
 ) -> Unit {
   let stats = attempt.stats
+  let memory = RequestMemory::{ global: budget, requests, held: 0L, }
+  defer memory.release()
   let failure = async fn(conn, code, message, json) {
+    // A peer can observe the status line before the rest of the reply is written.
+    memory.release()
     send_failure(conn, code, message, json, attempt)
   }
   let request = @async.with_timeout(cfg.header_timeout_ms, async fn() {
@@ -380,8 +384,6 @@ async fn handle(
     return
   }
   // Charge each phase before growth rather than reserving the maximum body.
-  let memory = RequestMemory::{ global: budget, requests, held: 0L, }
-  defer memory.release()
   let raw_capacity = [0]
   let expanded_capacity = [0]
   let body = try {
@@ -458,6 +460,7 @@ async fn handle(
       return
     }
   }
+  memory.release()
   respond(
     conn,
     200,
