@@ -1,0 +1,37 @@
+----
+import {
+  "moonbitlang/async@0.22.5",
+  "moonbitlang/async@0.22.5/fs",
+  "moonbitlang/async@0.22.5/process",
+  "moonbitlang/core/json",
+}
+----
+
+// SPDX-FileCopyrightText: 2026 MoonTelemetry contributors
+// SPDX-License-Identifier: Apache-2.0
+
+///|
+async fn main {
+  guard @json.parse(@fs.read_file("tools/dependency-policy.json").text()) is Object(policy) else { abort("dependency policy") }
+  let mut review = 0
+  for name, spec in policy {
+    guard spec is Object(fields) && fields.get("repository") is Some(String(url)) &&
+      fields.get("version") is Some(String(version)) &&
+      url.split("/").collect() is ["https:", "", "github.com", owner, repo] else { abort("expected GitHub repository") }
+    let path = "repos/" + owner.to_owned() + "/" + repo.to_owned() + "/security-advisories?state=published&per_page=100"
+    let (code,out,_) = @process.collect_output("gh", ["api",path,"--paginate","--slurp"])
+    guard code == 0 && @json.parse(out.text()) is Array(pages) && !pages.is_empty() else {
+      abort("advisory lookup incomplete for " + name)
+    }
+    println("Reviewed public repository advisories for " + name + "@" + version)
+    for page in pages {
+      guard page is Array(items) else { abort("invalid advisory response") }
+      for entry in items {
+        guard entry is Object(advisory) && advisory.get("ghsa_id") is Some(String(id)) else { abort("missing GHSA identifier") }
+        println("Review " + id + " " + advisory.get("cve_id").unwrap_or(Json::null()).stringify())
+        review += 1
+      }
+    }
+  }
+  assert_eq(review,0,msg="Check listed advisories against the pinned versions before release")
+}

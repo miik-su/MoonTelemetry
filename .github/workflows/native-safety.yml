@@ -1,0 +1,26 @@
+name: Native shim sanitizers and advisory watch
+on:
+  push:
+    paths: ['tools/native_safety.c', 'extensions/memory/rss.c', 'exporter/private_file.c', 'tools/dependency-policy.json', 'tools/check_advisories.mbtx', '.github/workflows/native-safety.yml']
+  pull_request:
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: ./.github/actions/setup-verified-moon
+      - name: Exercise POSIX permissions and RSS under ASan and UBSan
+        run: |
+          clang -O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all -I"$MOON_HOME/include" tools/native_safety.c exporter/private_file.c extensions/memory/rss.c -o "$RUNNER_TEMP/native-safety"
+          "$RUNNER_TEMP/native-safety"
+      - run: moon update
+      - name: Review upstream public advisories
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: moon run tools/check_advisories.mbtx --target native
