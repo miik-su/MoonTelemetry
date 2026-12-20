@@ -1,5 +1,20 @@
 # Operations and delivery semantics
 
+## HTTP request limits
+
+Since 0.1.9 the receiver enters raw mode before reading HTTP requests. It reads
+up to 8192 bytes at a time and preserves lookahead for subsequent requests.
+Before authentication each request line and field line is limited to 8192 bytes
+excluding CRLF. The field section may contain up to 100 fields and 32768 bytes
+including CRLF and the final blank line. Excess head data yields 431, invalid
+framing 400 and header timeout 408. Errors close the connection. Header storage
+is separately bounded per connection, outside body accounting.
+
+Send decimal Content-Length or plain chunked data with size lines up to 64 bytes.
+Without either framing header the body is empty. The receiver checks declared
+length before 100 Continue. Chunked and decompressed bodies retain cumulative
+size limits. See the [compatibility restrictions](../COMPATIBILITY.md).
+
 ## Admission and memory
 
 Start with examples/collector.json. Listener defaults are loopback, 32 MiB

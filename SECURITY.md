@@ -4,6 +4,17 @@ MoonTelemetry is experimental infrastructure. The current main branch and the
 latest 0.1.x patch are the maintenance targets; older snapshots do not receive
 separate backports. No response-time or production-security guarantee is made.
 
+## Automated review
+
+[Native safety CI](.github/workflows/native-safety.yml) exercises the two
+original POSIX C shims with AddressSanitizer and UndefinedBehaviorSanitizer
+on Ubuntu. It also queries public GitHub repository advisories for the pinned
+Mooncakes dependencies on Mondays, relevant changes and manual dispatch.
+A published advisory or incomplete lookup fails the check for human review.
+Compare affected versions and the actual runtime path before taking action.
+This cannot establish absence of CVEs, cover all transitive or platform
+dependencies, or replace independent review of the Collector.
+
 ## Reporting
 
 Use GitHub's **Report a vulnerability** for this repository when private reporting

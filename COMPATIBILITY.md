@@ -56,6 +56,12 @@ export occur afterwards. Invalid input returns 400, unsupported media/encoding
 415, oversized input 413, unavailable/full admission 503, and missing configured
 signal routes 404. Authentication and source restrictions precede body reads.
 Slow headers, body stalls and total request duration are bounded.
+Since 0.1.9 use HTTP/1.1 origin-form requests with one nonempty Host, ASCII
+fields and CRLF. Duplicate field names (case insensitive), folded headers,
+combined or signed lengths and simultaneous Transfer-Encoding and Content-Length
+are rejected. Chunked is the only supported transfer coding. Use plain hex
+chunk sizes without extensions or trailers. Normalize other formats at a
+trusted proxy. See [wire limits](docs/OPERATIONS.md#http-request-limits).
 
 Successful outbound responses must match the selected media type and decode as
 the signal response. Empty protobuf is valid; empty JSON is invalid. Response
@@ -101,4 +107,6 @@ persistent/durable queues, durable delivery guarantees, Prometheus ingestion,
 Kafka, tail sampling, remote configuration or
 cluster coordination. Bearer authentication and source-IP restrictions are
 available; use trusted TLS termination for remote deployment. HTTPS export
-uses the async library's trust roots.
+uses system roots by default. A custom HTTPS root bundle is supported via
+[`ca_file`](docs/DEPLOYMENT.md#exporter-trust). Client certificates and
+public key pinning are outside the current scope.

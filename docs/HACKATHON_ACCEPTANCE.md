@@ -10,6 +10,10 @@
 「8 月黑客松」，依据[活动说明](https://bxup9uklfcb.feishu.cn/wiki/KNrVwEVFziPHiGkQtwhc6w3gndd)第三、六、八、九节。
 本文汇总公开仓库证据，申报承诺和资格以参赛者实际提交的材料与活动方通知为准。
 
+## 0.1.9 维护记录
+
+[HTTP 与安全验证](results/0.1.9/README.md)仅对应本次维护，不回溯改变申报基线或历史长测。
+
 ## 0.1.8 维护记录
 
 [验证与依赖来源](results/0.1.8/README.md)覆盖强制关停清理、署名及 protobuf 来源。历史验收基线和长测版本保持不变。

@@ -1,5 +1,29 @@
 # Deployment trust boundaries
 
+## Exporter trust
+
+The receiver remains HTTP-only. Terminate inbound TLS at a trusted proxy,
+restrict direct access and validate the configuration using `nginx -t` before
+reload. The example sets a three-second header deadline and four 8 KiB large
+header buffers. Deployment CI checks an oversized field and isolated probes.
+
+Outbound OTLP uses system trust by default. For a private HTTPS service,
+configure the exporter with an explicit administrator-managed trust bundle.
+
+```json
+{"endpoint":"https://collector.example.invalid:4318","ca_file":"/etc/moontelemetry/roots.pem"}
+```
+
+Use an absolute path to a regular, non-symlink PEM file up to 4 MiB. Relative
+paths resolve from the working directory. Preflight checks readability, size
+and certificate markers. Certificate parsing, chain and hostname checks occur
+on connection. Supply all required roots in the selected bundle. No fallback
+to plaintext or verification bypass is provided. Keep private keys separate
+and restart the Collector after rotation. Linux CI verifies trust and rejection
+against a temporary local TLS server. Qualify other platform trust stores on site.
+
+## Ingress deployment
+
 The templates have a [Linux CI smoke check](https://github.com/miik-su/MoonTelemetry/actions/runs/45182228428).
 It builds a local test image and checks Compose, a trusted synthetic TLS
 certificate, method/body limits, authentication, redacted delivery and shutdown

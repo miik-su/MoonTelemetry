@@ -1,5 +1,10 @@
 # Project scope
 
+0.1.9 limits inbound HTTP/1.1 lines, field counts and field bytes during reads.
+The [supported subset](COMPATIBILITY.md) rejects ambiguous framing. Inbound
+TLS still requires a trusted proxy. Outbound OTLP can select a PEM trust bundle
+per HTTPS exporter. The new limits do not apply to upstream response headers.
+
 MoonTelemetry is a native MoonBit observability Collector. It receives Logs,
 Metrics and Traces over OTLP/HTTP, processes them in configured order and fans
 out to independently bounded destination queues. Applications instrument with

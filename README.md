@@ -6,8 +6,11 @@
 
 MoonBit Native 可观测性 Collector：独立接收 Logs、Metrics、Traces，按顺序处理，
 通过独立有界队列转发到 Debug、轮转 JSONL 文件和 OTLP/HTTP 目标。
-[**MoonTelemetry 0.1.8（实验性）**](https://mooncakes.io/docs/miik-su/moontelemetry%400.1.8) 在强制停机时直接清理待出批记录，先释放批处理预留，再归还其余输入预留。
-详见 [0.1.8 验证和依赖来源](docs/results/0.1.8/README.md)。严格过载模式为每个出口预留槽位与原始包字节。
+**MoonTelemetry 0.1.9（实验性）** 在读取时限制 HTTP/1.1 请求行和单行头各 8 KiB，头部合计 32 KiB、最多 100 个字段。
+超限返回 431，重复字段和冲突的消息长度返回 400 并关闭连接。升级前请核对
+[HTTP 兼容范围](COMPATIBILITY.md)，尤其是分块扩展、尾部字段与代理转发方式。
+HTTPS 出口可通过 [`ca_file`](docs/DEPLOYMENT.md#exporter-trust) 指定 PEM 信任根，接收端 TLS 由可信代理终止。
+详见 [0.1.9 验证记录](docs/results/0.1.9/README.md)。严格过载模式为每个出口预留槽位与原始包字节。
 启用令牌后，已开放的端点先鉴权再检查方法及媒体类型。路由新增选中、未选中和失败副本统计。
 停机前可用 `service.self_metrics.final_timeout_ms` 限时发送最终快照，默认关闭。
 排空期间保留原有重试次数、等待时间和导出期限，CLI 将最终统计写到标准错误流。
@@ -117,7 +120,8 @@ OTLP 使用 `auth_token`，健康检查使用 `health_token`。
 条件路由与自身指标测试见 [0.1.4 验证页](docs/results/2026-11-22/README.md)。
 
 [主 CI](.github/workflows/ci.yml) 在 Ubuntu 和 Windows 逐包执行当前 12 个测试包，
-并核查格式、生成接口、模型描述符、发行包和示例。新增测试包需同步更新工作流。
+并核查格式、生成接口、模型描述符、发行包和示例。发行检查核对测试文件所在目录是否列入逐包 CI。
+另有 [原生 C 接口内存检查和依赖公告监控](SECURITY.md#automated-review)。
 独立工作流验证官方 Go Collector 互操作、覆盖反馈模糊测试与故障行为。
 macOS ARM64 执行检查、构建、示例、Metrics 基准和路由及排空专项测试。
 见 [0.1.7 关键回归及复杂 Metrics 数据](docs/results/0.1.7/README.md)。
