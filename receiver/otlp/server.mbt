@@ -44,14 +44,27 @@ async fn read_reserved(
   idle_timeout_ms : Int32,
   reserve : (Int32) -> Unit raise,
 ) -> Bytes {
+  collect_body(
+    async fn(n) { reader.read_some(max_len=n) },
+    limit,
+    idle_timeout_ms,
+    reserve,
+  )
+}
+
+///|
+async fn collect_body(
+  next : async (Int32) -> Bytes?,
+  limit : Int32,
+  idle_timeout_ms : Int32,
+  reserve : (Int32) -> Unit raise,
+) -> Bytes {
   let b = @buffer.Buffer()
   for ;; {
     let chunk_limit = (limit - b.length() + 1).min(8192)
     reserve(b.length() + chunk_limit)
     match
-      @async.with_timeout(idle_timeout_ms, async fn() {
-        reader.read_some(max_len=chunk_limit)
-      }) {
+      @async.with_timeout(idle_timeout_ms, async fn() { next(chunk_limit) }) {
       None => break
       Some(chunk) => {
         if chunk.length() > limit - b.length() {
@@ -107,7 +120,7 @@ async fn decompress_reserved(
 
 ///|
 async fn respond(
-  conn : @http.ServerConnection,
+  conn : Wire,
   code : Int32,
   body : Bytes,
   json : Bool,
@@ -136,23 +149,25 @@ async fn respond(
   if close {
     headers[@http.CaseInsensitiveString("Connection")] = "close"
   }
-  conn.send_response(
-    code,
-    if code == 200 {
-      "OK"
-    } else {
-      "Request failed"
-    },
-    extra_headers=headers,
+  let reason = if code == 200 { "OK" } else { "Request failed" }
+  let head = StringBuilder()
+  head.write_string(
+    "HTTP/1.1 \{code} \{reason}\r\nContent-Length: \{body.length()}\r\n",
   )
-  conn.write(body)
-  conn.end_response()
-  conn.flush()
+  for name, value in headers {
+    head.write_string("\{name.to_string()}: \{value}\r\n")
+  }
+  head.write_string("\r\n")
+  conn.conn.write(head.to_string())
+  if !conn.head {
+    conn.conn.write(body)
+  }
+  conn.conn.flush()
 }
 
 ///|
 async fn send_failure(
-  conn : @http.ServerConnection,
+  conn : Wire,
   code : Int32,
   message : String,
   json : Bool,
@@ -167,7 +182,7 @@ async fn send_failure(
     404 => 5
     405 | 415 | 417 => 12
     408 => 4
-    413 => 8
+    413 | 431 => 8
     500 => 13
     503 => 14
     _ => 2
@@ -192,7 +207,7 @@ async fn send_failure(
 
 ///|
 async fn handle(
-  conn : @http.ServerConnection,
+  conn : Wire,
   peer : @socket.Addr,
   cfg : @config.ReceiverSpec,
   policy : AccessPolicy,
@@ -211,6 +226,18 @@ async fn handle(
   let request = @async.with_timeout(cfg.header_timeout_ms, async fn() {
     conn.read_request()
   }) catch {
+    HeadLimit => {
+      failure(conn, 431, "request headers too large", true)
+      return
+    }
+    InvalidHead => {
+      failure(conn, 400, "invalid request framing", true)
+      return
+    }
+    TooLarge => {
+      failure(conn, 413, "request body too large", true)
+      return
+    }
     @async.TimeoutError => {
       @async.with_timeout(250, async fn() {
         failure(conn, 408, "request header timeout", true)
@@ -222,6 +249,12 @@ async fn handle(
     error => raise error
   }
   attempt.count()
+  let wants_close = request.headers
+    .get(@http.CaseInsensitiveString("Connection"))
+    .unwrap_or("")
+    .to_lower()
+    .split(",")
+    .any(item => item.trim() == "close")
   let health_request = ["/health", "/health/live", "/health/ready"].contains(
     request.path,
   )
@@ -257,7 +290,7 @@ async fn handle(
         return
       }
     }
-    if request.meth != Get {
+    if request.meth != "GET" {
       send_failure(conn, 405, "GET required", true, attempt, allowed="GET")
       return
     }
@@ -266,7 +299,10 @@ async fn handle(
       fields.get("status") == Some(Json::string("ready"))
     let code = if request.path == "/health/ready" && !ready { 503 } else { 200 }
     // Return probe capacity immediately when a reserve is configured.
-    let close = cfg.health_connection_reserve > 0
+    let close = cfg.health_connection_reserve > 0 ||
+      conn.left > 0 ||
+      conn.chunks ||
+      wants_close
     respond(conn, code, @utf8.encode(snapshot.stringify()), true, close~)
     attempt.finish(code)
     if code == 200 {
@@ -298,7 +334,7 @@ async fn handle(
   let content_type = request.headers
     .get(@http.CaseInsensitiveString("Content-Type"))
     .unwrap_or("")
-  if request.meth != Post {
+  if request.meth != "POST" {
     send_failure(
       conn,
       405,
@@ -334,23 +370,14 @@ async fn handle(
       failure(conn, 417, "unsupported expectation", json)
       return
     }
-    if request.headers.get(@http.CaseInsensitiveString("Content-Length"))
-      is Some(length) {
-      let mut bytes = 0L
-      for digit in length.trim() {
-        if digit < '0' || digit > '9' {
-          break
-        }
-        bytes = bytes * 10L + (digit.to_int() - 48).to_int64()
-        if bytes > cfg.max_body_bytes.to_int64() {
-          failure(conn, 413, "request body too large", json)
-          return
-        }
-      }
+    if conn.left <= cfg.max_body_bytes {
+      conn.conn.write("HTTP/1.1 100 Continue\r\n\r\n")
+      conn.conn.flush()
     }
-    conn.send_response(100, "Continue")
-    conn.end_response()
-    conn.flush()
+  }
+  if conn.left > cfg.max_body_bytes {
+    failure(conn, 413, "request body too large", json)
+    return
   }
   // Charge each phase before growth rather than reserving the maximum body.
   let memory = RequestMemory::{ global: budget, requests, held: 0L, }
@@ -358,8 +385,8 @@ async fn handle(
   let raw_capacity = [0]
   let expanded_capacity = [0]
   let body = try {
-    let bytes = read_reserved(
-      conn,
+    let bytes = collect_body(
+      async fn(n) { conn.read_part(n) },
       cfg.max_body_bytes,
       cfg.body_idle_timeout_ms,
       target => reserve_growth(memory, raw_capacity, target),
@@ -445,13 +472,10 @@ async fn handle(
       json~,
     ),
     json,
+    close=wants_close,
   )
   attempt.finish(200)
-  if request.headers
-    .get(@http.CaseInsensitiveString("Connection"))
-    .unwrap_or("")
-    .to_lower() ==
-    "close" {
+  if wants_close {
     conn.close()
   }
 }
@@ -477,7 +501,7 @@ pub async fn serve(
       permits.acquire()
       // The second return value is the remote peer. In async 0.22.5 the
       // wrapped TCP address on an accepted connection is the local listener.
-      let (conn, peer) = {
+      let (stream, peer) = {
         errdefer permits.release()
         server.accept()
       }
@@ -495,8 +519,18 @@ pub async fn serve(
         }
         defer permits.release()
         defer (if ingest_slot { ingest_permits.release() })
-        defer conn.close()
-        for ;; {
+        defer stream.close()
+        stream.enter_passthrough_mode()
+        let conn : Wire = {
+          conn: stream,
+          block: b"",
+          pos: 0,
+          left: 0,
+          chunks: false,
+          ended: false,
+          head: false,
+        }
+        while !conn.ended {
           let attempt : RequestAttempt = {
             stats,
             counted: false,
