@@ -6,6 +6,7 @@ pub struct Destination {
   spec : @config.ExporterSpec
   lock : @async.Mutex
   mut client : @http.Client?
+  priv ca_file : String?
   mut closed : Bool
   max_response_bytes : Int32
   total_timeout_ms : Int32
@@ -31,6 +32,7 @@ pub fn Destination::new(
   spec : @config.ExporterSpec,
   max_response_bytes~ : Int32 = 4194304,
   budget? : @component.MemoryBudget,
+  ca_file? : String,
   id~ : String = "",
   total_timeout_ms~ : Int32 = 30000,
   max_retry_delay_ms~ : Int32 = 10000,
@@ -39,6 +41,7 @@ pub fn Destination::new(
     spec,
     lock: @async.Mutex(),
     client: None,
+    ca_file,
     closed: false,
     max_response_bytes,
     total_timeout_ms: total_timeout_ms.max(1),
@@ -110,7 +113,15 @@ async fn send_once(
     let client = match destination.client {
       Some(client) => client
       None => {
-        let client = @http.Client(parsed.origin)
+        let client = match destination.ca_file {
+          None => @http.Client(parsed.origin)
+          Some(path) => {
+            guard parsed.origin.has_prefix("https://") else {
+              raise @component.Configuration("custom roots require HTTPS")
+            }
+            @http.Client(parsed.origin, trust=CustomPemFile(path))
+          }
+        }
         destination.client = Some(client)
         client
       }

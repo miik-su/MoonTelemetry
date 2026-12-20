@@ -20,6 +20,7 @@ pub(all) enum ExporterSpec {
 
 ///|
 pub struct ExportPolicy {
+  ca_file : String?
   total_timeout_ms : Int32
   max_retry_delay_ms : Int32
 }

@@ -58,8 +58,13 @@ pub fn Runtime::new(config : @config.Config) -> Runtime raise {
   let destinations = Map([])
   for id, spec in config.exporters {
     let policy = config.export_policies.get(id)
+    let ca_file = match policy {
+      Some(p) => p.ca_file
+      None => None
+    }
     destinations[id] = @exporter.Destination::new(
       spec,
+      ca_file?,
       max_response_bytes=config.response_limits.get(id).unwrap_or(4194304),
       budget~,
       id~,

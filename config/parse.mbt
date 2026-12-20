@@ -496,7 +496,7 @@ pub fn parse(
           m,
           [
             "endpoint", "json", "timeout_ms", "attempt_timeout_ms", "total_timeout_ms",
-            "max_retry_delay_ms", "retries", "max_response_bytes",
+            "max_retry_delay_ms", "retries", "max_response_bytes", "ca_file",
           ],
           p,
         )
@@ -508,11 +508,20 @@ pub fn parse(
           max=67108864,
         )
         let endpoint = text(m, "endpoint", "", p)
-        let _ = self_endpoint(endpoint)
+        let parsed = self_endpoint(endpoint)
+        let ca_file = if m.contains("ca_file") {
+          if !parsed.origin.has_prefix("https://") {
+            error(p + ".ca_file", "custom roots require HTTPS")
+          }
+          Some(file_path(text(m, "ca_file", "", p)))
+        } else {
+          None
+        }
         if m.contains("timeout_ms") && m.contains("attempt_timeout_ms") {
           error(p, "timeout_ms and attempt_timeout_ms are aliases; choose one")
         }
         export_policies[id] = ExportPolicy::{
+          ca_file,
           total_timeout_ms: number(m, "total_timeout_ms", 30000, p, max=600000),
           max_retry_delay_ms: number(
             m,

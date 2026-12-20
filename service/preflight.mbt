@@ -7,6 +7,26 @@
 pub async fn Runtime::preflight(self : Runtime) -> Unit {
   let paths : Map[String, String] = Map([])
   for id, spec in self.config.exporters {
+    if self.config.export_policies.get(id) is Some(policy) &&
+      policy.ca_file is Some(path) {
+      let valid = try {
+        guard @fs.kind(path, follow_symlink=false) == Regular &&
+          @fs.file_size(path) <= 4194304L else {
+          false
+        }
+        let pem = @fs.read_file(path).text()
+        pem.contains("-----BEGIN CERTIFICATE-----") &&
+        pem.contains("-----END CERTIFICATE-----") &&
+        !pem.contains("PRIVATE KEY")
+      } catch {
+        _ => false
+      }
+      if !valid {
+        raise @component.Configuration(
+          "expected readable PEM CA bundle (regular file up to 4 MiB): " + id,
+        )
+      }
+    }
     let file = match spec {
       File(path) => Some((path, 1, 0))
       RotatingFile(path~, max_files~, max_bytes~) =>
