@@ -163,11 +163,12 @@ async fn main {
   let key = prepared + "/server.key"
   let _ = checked("openssl", [
     "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
-    "-subj", "/CN=telemetry.example.invalid", "-addext", "subjectAltName=DNS:telemetry.example.invalid",
+    "-subj", "/CN=telemetry.example.invalid", "-addext", "subjectAltName=DNS:telemetry.example.invalid,DNS:localhost",
     "-keyout", key, "-out", cert,
   ])
   let nginx_config = prepared + "/nginx.conf"
   let nginx = @fs.read_file("examples/deployment/nginx.conf").text()
+    .replace(old="http {", new="http {\nserver { listen 127.0.0.1:9443 ssl; ssl_certificate "+cert+"; ssl_certificate_key "+key+"; location = /v1/logs { default_type application/json; return 200 '{}'; } }\n")
     .replace(old="/etc/nginx/tls/server.crt", new=cert)
     .replace(old="/etc/nginx/tls/server.key", new=key)
     .replace(old="http {", new="http {\n client_body_temp_path " + prepared + "/body;\n proxy_temp_path " + prepared + "/proxy;\n fastcgi_temp_path " + prepared + "/fastcgi;\n uwsgi_temp_path " + prepared + "/uwsgi;\n scgi_temp_path " + prepared + "/scgi;")
@@ -211,6 +212,10 @@ async fn main {
       }
     })
     let endpoint = url + "/v1/logs"
+    let result = checked("moon", ["test","tests/integration/custom_ca_test.mbt","--target","native"], environment={"MOONTELEMETRY_TEST_CA":cert})
+    println(result)
+    assert_true(result.contains("Verified custom CA"),msg="expected TLS test did not run")
+    assert_eq(curl_status(cert, ["--header", "X-Limit: "+String::make(9000,'a'),endpoint]),"400")
     let payload : Json = {
       "resourceLogs": [{ "scopeLogs": [{ "logRecords": [
         { "body": { "stringValue": "synthetic-private-body" },
@@ -269,6 +274,7 @@ async fn main {
     "composeSocketPeer": Json::string(bridge_peer), "literalAllowlistVerified": true,
     "directAndProxiedSignals": ["logs", "metrics", "traces"], "deliveredSignalsVerified": true,
     "methodRestricted": true, "requiresIngestToken": true, "bodyLimit": true,
+    "headerLimit": true, "customCaVerified": true, "wrongHostRejected": true,
     "redactedFileDelivery": true, "composeStopDrained": true, "passed": Json::boolean(success),
   }
   @fs.write_file(report, result.stringify() + "\n")
