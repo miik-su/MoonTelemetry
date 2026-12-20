@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "kind": "published_module_consumer_check",
+  "date": "2026-12-20",
+  "module": "miik-su/moontelemetry",
+  "version": "0.1.9",
+  "sourceRevision": "4f3d157d376d1b1875e1f0590afdc4eaafc25454",
+  "githubTag": "v0.1.9",
+  "platform": "Windows",
+  "target": "native",
+  "publishHttpStatus": 200,
+  "publishedArchiveSha256": "32f19a8474eb25bb9b91ad0103cea998fc30beff35b850bea0e3cf4663382ab4",
+  "downloadedArchiveMatchesPublished": true,
+  "resolvedFromRegistry": true,
+  "commands": [
+    "moon add miik-su/moontelemetry@0.1.9",
+    "moon tree",
+    "moon run . --target native"
+  ],
+  "consumerOutput": "Verified 0.1.9, protobuf roundtrip and exporter CA configuration",
+  "collectorWorkingDirectory": ".mooncakes/miik-su/moontelemetry",
+  "collectorCommands": [
+    "moon build cmd/moontelemetry --release --target native",
+    "_build/native/release/build/cmd/moontelemetry/moontelemetry.exe version",
+    "moon run examples/access-control-demo/run.mbtx --target native",
+    "moon test tests/integration/framing_test.mbt tests/integration/custom_ca_test.mbt tests/integration/resource_test.mbt --target native"
+  ],
+  "collectorVersion": "MoonTelemetry 0.1.9",
+  "collectorOutput": "Verified access control: readiness 200, swapped credentials 401, OTLP 200 and JSONL delivery",
+  "focusedTests": {
+    "passed": 3,
+    "failed": 0
+  },
+  "passed": true
+}

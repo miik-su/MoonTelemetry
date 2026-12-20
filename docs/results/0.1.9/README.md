@@ -1,5 +1,27 @@
 # MoonTelemetry 0.1.9 验证
 
+2026-12-20 发布 [Mooncakes 0.1.9](https://mooncakes.io/docs/miik-su/moontelemetry%400.1.9)。
+[v0.1.9](https://github.com/miik-su/MoonTelemetry/tree/v0.1.9) 指向 `4f3d157d376d1b1875e1f0590afdc4eaafc25454`。
+本次独立安装记录在发布后另行提交。
+
+Windows Native 独立项目从注册表下载，SHA-256 与发布包一致。版本断言、Protobuf
+往返和 CA 配置解析通过。安装包内 CLI 报告 0.1.9，鉴权和 JSONL 投递示例通过，
+HTTP 边界、CA 文件预检及请求预算回收共 3/3 通过。上游 async 编译时出现
+MSVC C4005（EINVAL 重定义）警告，构建成功。详见[命令及输出](consumer-install.json)。
+
+## 发布源码 main 检查
+
+12 个包逐包验证，Ubuntu 121 项、Windows 119 项通过。早期 Linux 检查发现
+400 响应先于请求预算释放，已在 [1ac70af](https://github.com/miik-su/MoonTelemetry/commit/1ac70af) 调整顺序，原断言保留。
+
+- [Native shim sanitizers and advisory watch](https://github.com/miik-su/MoonTelemetry/actions/runs/50626676786) 通过
+- [Coverage guided mutation regression](https://github.com/miik-su/MoonTelemetry/actions/runs/50626676753) 通过
+- [Official Collector interoperability](https://github.com/miik-su/MoonTelemetry/actions/runs/50626676707) 通过
+- [Native lifecycle fault checks](https://github.com/miik-su/MoonTelemetry/actions/runs/50626676669) 通过
+- [Linux Compose and TLS deployment checks](https://github.com/miik-su/MoonTelemetry/actions/runs/50626676692) 通过
+- [macOS Native and optional full suite](https://github.com/miik-su/MoonTelemetry/actions/runs/50626676673) 通过
+- [Native key checks](https://github.com/miik-su/MoonTelemetry/actions/runs/50626676672) 通过
+
 ## 接收端与出口
 
 Windows Native 专项覆盖 [HTTP 边界](../../../tests/integration/framing_test.mbt)、

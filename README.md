@@ -6,7 +6,7 @@
 
 MoonBit Native 可观测性 Collector：独立接收 Logs、Metrics、Traces，按顺序处理，
 通过独立有界队列转发到 Debug、轮转 JSONL 文件和 OTLP/HTTP 目标。
-**MoonTelemetry 0.1.9（实验性）** 在读取时限制 HTTP/1.1 请求行和单行头各 8 KiB，头部合计 32 KiB、最多 100 个字段。
+[**MoonTelemetry 0.1.9（实验性）**](https://mooncakes.io/docs/miik-su/moontelemetry%400.1.9) 在读取时限制 HTTP/1.1 请求行和单行头各 8 KiB，头部合计 32 KiB、最多 100 个字段。
 超限返回 431，重复字段和冲突的消息长度返回 400 并关闭连接。升级前请核对
 [HTTP 兼容范围](COMPATIBILITY.md)，尤其是分块扩展、尾部字段与代理转发方式。
 HTTPS 出口可通过 [`ca_file`](docs/DEPLOYMENT.md#exporter-trust) 指定 PEM 信任根，接收端 TLS 由可信代理终止。
