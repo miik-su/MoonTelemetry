@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.9
+
+- Enforce HTTP/1.1 line, field and framing limits before body admission. Reject repeated fields, ambiguous lengths, chunk extensions and trailers. Review COMPATIBILITY.md before upgrading.
+- Add HTTPS exporter ca_file support and TLS host rejection checks. Source consumers constructing ExportPolicy must supply ca_file (None for system roots).
+- Limit Nginx request headers, run C shim sanitizer probes and check upstream advisory listings. Guard against omissions in package CI.
+
 ## 0.1.8
 
 - Discard interrupted batches without re-encoding. Clear batch reservations before releasing remaining input holds.
