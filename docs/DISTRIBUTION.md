@@ -2,7 +2,9 @@
 
 当前源码版本为 0.1.9，目标为 Native。注册表模块为
 [`miik-su/moontelemetry`](https://mooncakes.io/docs/miik-su/moontelemetry)。
-版本可用性以 Mooncakes 查询为准。历史版本见 [0.1.5 安装与负载验证](results/0.1.5/README.md)
+版本可用性以 Mooncakes 查询为准。当前 0.1.9 的 GitHub 标签与 Mooncakes 发布包有固定
+源码与校验记录；GitHub Release 页面与标签是不同对象，0.1.9 没有独立 GitHub
+Release 对象或预编译 CLI 附件（截至 2026-12-27 核对）。历史版本见 [0.1.5 安装与负载验证](results/0.1.5/README.md)
 和 [0.1.4 发布核对](RELEASE_0.1.4.md)。历史结果不覆盖 0.1.6 的停机修复。
 
 ## 从源码运行

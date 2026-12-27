@@ -153,6 +153,14 @@ Batch limits bound serialized retention. One request can exceed the batch
 record threshold while remaining within its byte bound. Overflow, filter
 decisions, processor errors and shutdown loss have separate counters.
 
+## Configuration diagnostics
+
+The default CLI's `validate` and `run` commands report a nonzero exit status and
+fixed, safe reasons for recognized configuration errors. They do not echo raw
+configuration values, paths, component IDs, environment variable names or plugin
+messages. Missing configuration files and malformed JSON get separate generic
+reasons. Library exceptions keep their detailed context for trusted callers.
+
 ## Files, plugins and shutdown
 
 JSONL exporters default to max_bytes: 67108864 and max_files: 5, including the
@@ -161,7 +169,13 @@ larger than the size limit is rejected before constructing the JSONL output.
 The output's encoded bytes are measured before encoding and charged against the
 logical budget in addition to model conversion workspace. New POSIX files use
 0600 and an existing file with group or other permissions is rejected. On
-Windows, use an appropriately restricted parent directory ACL. File appends
+Windows, use an appropriately restricted parent directory ACL. Existing configured
+outputs and archives must be regular files with exactly one hard link, including
+on Windows. A filesystem that cannot establish the link count is refused. Do not
+use hard links as backups of active telemetry or retained archives; copy files
+instead. Link count is rechecked before appending and rotating existing files.
+The checks assume an administrator-controlled output directory, not a filesystem
+sandbox against concurrent hostile path changes. File appends
 explicitly request data synchronization. Rotation directory entries and
 in-memory queues do not have a crash-persistence guarantee.
 Rotation bounds files managed by that destination, not the entire disk; monitor

@@ -272,3 +272,135 @@ async test "OTLP sessions reuse a connection and invalid media never retries" {
     task.cancel()
   })
 }
+
+///|
+#cfg(not(platform="windows"))
+async fn make_hard_link(target : String, link_path : String) -> Unit {
+  assert_eq(@process.run("ln", [target, link_path], no_console_window=true), 0)
+}
+
+///|
+#cfg(platform="windows")
+async fn make_hard_link(target : String, link_path : String) -> Unit {
+  assert_eq(
+    @process.run(
+      "powershell.exe",
+      [
+        "-NoProfile", "-NonInteractive", "-Command", "$ErrorActionPreference='Stop'; New-Item -ItemType HardLink -Path $env:MT_TEST_LINK -Target $env:MT_TEST_TARGET | Out-Null",
+      ],
+      extra_env={ "MT_TEST_TARGET": target, "MT_TEST_LINK": link_path },
+      no_console_window=true,
+    ),
+    0,
+  )
+}
+
+///|
+fn file_pair_config(a : String, b : String) -> @config.Config raise {
+  let source : Json = {
+    "receivers": { "otlp": {} },
+    "exporters": {
+      "file/a": { "path": Json::string(a), "max_bytes": 4096, "max_files": 2 },
+      "file/b": { "path": Json::string(b), "max_bytes": 4096, "max_files": 2 },
+    },
+    "service": {
+      "pipelines": {
+        "logs": {
+          "receivers": ["otlp"],
+          "processors": [],
+          "exporters": ["file/a", "file/b"],
+        },
+      },
+    },
+  }
+  @config.parse(source.stringify())
+}
+
+///|
+async test "preflight rejects hard-linked current files and rotation archives" {
+  let dir = @fs.tmpdir(prefix="moontelemetry-links-")
+  defer @fs.rmdir(dir, recursive=true)
+  let a = dir + "/a.jsonl"
+  let b = dir + "/b.jsonl"
+  @fs.write_file(a, "sentinel", permission=0o600)
+  for link_path in [b, b + ".1"] {
+    make_hard_link(a, link_path)
+    let runtime = @service.Runtime::new(file_pair_config(a, b))
+    let rejected = try {
+      runtime.preflight()
+      false
+    } catch {
+      @component.Configuration(message) =>
+        message.contains("exactly one hard link")
+      _ => false
+    }
+    assert_true(rejected)
+    assert_eq(@fs.read_file(a).text(), "sentinel")
+    assert_eq(@fs.read_file(link_path).text(), "sentinel")
+    @fs.remove(link_path)
+  }
+  // Unrelated regular files and normal file creation are unaffected.
+  @fs.write_file(b, "other", permission=0o600)
+  @service.Runtime::new(file_pair_config(a, b)).preflight()
+}
+
+///|
+#cfg(not(platform="windows"))
+async test "preflight rejects dangling symbolic links without creating targets" {
+  let dir = @fs.tmpdir(prefix="moontelemetry-dangling-")
+  defer @fs.rmdir(dir, recursive=true)
+  let a = dir + "/a.jsonl"
+  let b = dir + "/b.jsonl"
+  let target = dir + "/missing.jsonl"
+  @fs.symlink(target~, b + ".1")
+  let runtime = @service.Runtime::new(file_pair_config(a, b))
+  assert_true(
+    try {
+      runtime.preflight()
+      false
+    } catch {
+      @component.Configuration(message) =>
+        message.contains("regular non-symlink file")
+      _ => false
+    },
+  )
+  assert_false(@fs.exists(target))
+  assert_true(@fs.kind(b + ".1", follow_symlink=false) == SymLink)
+}
+
+///|
+async test "append and rotation refuse a hard link introduced after validation" {
+  let dir = @fs.tmpdir(prefix="moontelemetry-runtime-links-")
+  defer @fs.rmdir(dir, recursive=true)
+  let path = dir + "/out.jsonl"
+  let link_path = dir + "/link_path.jsonl"
+  let input = @data.from_json(Logs, {
+    "resourceLogs": [
+      { "scopeLogs": [{ "logRecords": [{ "body": { "stringValue": "x" } }] }] },
+    ],
+  })
+  let initial = @exporter.Destination::new(File(path))
+  assert_eq(initial.send(input), 0)
+  let contents = @fs.read_file(path).text()
+  let size = @fs.file_size(path).to_int()
+  make_hard_link(path, link_path)
+  assert_eq(initial.send(input), input.count())
+  assert_true(initial.stats().stringify().contains("file_single_link_required"))
+  assert_eq(@fs.read_file(path).text(), contents)
+  assert_eq(@fs.read_file(link_path).text(), contents)
+  initial.close()
+  @fs.remove(link_path)
+  @fs.write_file(link_path, "archive sentinel", permission=0o600)
+  make_hard_link(link_path, path + ".1")
+  let rotating = @exporter.Destination::new(
+    RotatingFile(path~, max_bytes=size, max_files=2),
+  )
+  assert_eq(rotating.send(input), input.count())
+  assert_true(
+    rotating.stats().stringify().contains("file_single_link_required"),
+  )
+  assert_eq(@fs.read_file(path).text(), contents)
+  assert_eq(@fs.read_file(path + ".1").text(), "archive sentinel")
+  assert_eq(@fs.read_file(link_path).text(), "archive sentinel")
+  rotating.close()
+}

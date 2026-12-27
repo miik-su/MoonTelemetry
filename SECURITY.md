@@ -45,8 +45,10 @@ reporter. This policy does not authorize testing other people's deployments.
 - Optional denial diagnostics contain socket addresses but exclude credentials
   and telemetry. Limit access to the resulting operational logs.
 - Keep output directories private. Preflight rejects file/rotation collisions and
-  existing symlink outputs, but cannot prevent a hostile local user replacing
-  directories after validation. It is not a filesystem sandbox.
+  existing symlink outputs (including dangling links) and existing multiply linked
+  outputs or rotation archives. Link count is rechecked on the opened regular file
+  before writes and on existing archives before rotation. These checks cannot
+  prevent a hostile local user replacing directories after validation. It is not a filesystem sandbox.
   POSIX telemetry files are created with mode 0600, and files with group or
   other permissions are refused. Windows uses the parent directory's ACL.
 - Redaction must run before detailed debug/file/remote exporters. Masking selected

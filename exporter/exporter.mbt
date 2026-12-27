@@ -267,6 +267,14 @@ async fn Destination::send_serialized(
           self.current_error = "file_permissions_private_required"
           input.count()
         }
+        UnsafeFileLinks => {
+          self.current_error = "file_single_link_required"
+          input.count()
+        }
+        UnsafeFileSlot => {
+          self.current_error = "file_regular_required"
+          input.count()
+        }
         error => raise error
       }
     }
@@ -320,18 +328,22 @@ async fn Destination::send_locked(
         self.current_error = "file_line_too_large"
         return input.count()
       }
-      let current = if @fs.exists(path) { @fs.file_size(path) } else { 0L }
+      let current = if file_slot_exists(path) {
+        @fs.file_size(path)
+      } else {
+        0L
+      }
       if current > max_bytes.to_int64() - size {
         validate_file_permissions(path)
         for i in 1..<max_files {
           let archive = path + ".\{i}"
-          if @fs.exists(archive) {
+          if file_slot_exists(archive) {
             validate_file_permissions(archive)
           }
         }
         for i = max_files - 1; i >= 1; i = i - 1 {
           let old = path + ".\{i}"
-          if @fs.exists(old) {
+          if file_slot_exists(old) {
             if i == max_files - 1 {
               @fs.remove(old)
             } else {
@@ -345,7 +357,7 @@ async fn Destination::send_locked(
           @fs.rename(path, path + ".1", replace=true)
         }
       }
-      append_private(path, body)
+      append_private(path, body, regular_only=true)
       0
     }
     Otlp(endpoint~, json~, timeout_ms~, retries~) =>

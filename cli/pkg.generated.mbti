@@ -7,6 +7,8 @@ import {
 }
 
 // Values
+pub fn configuration_diagnostic(String) -> String
+
 pub fn parse(ArrayView[String]) -> Command raise @component.CollectorError
 
 // Errors

@@ -1,5 +1,6 @@
 import {
   "moonbitlang/async/fs",
+  "moonbitlang/async/os_error",
   "moonbitlang/core/env",
   "miik-su/moontelemetry/extensions/memory",
   "moonbitlang/async",

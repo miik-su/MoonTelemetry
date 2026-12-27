@@ -38,31 +38,61 @@ pub async fn Runtime::preflight(self : Runtime) -> Unit {
         let path = @config.file_path(path + (if i == 0 { "" } else { ".\{i}" }))
         let pieces = path.split("/").map(s => s.to_owned()).collect()
         let name = pieces.pop().unwrap()
-        let parent = @fs.realpath(pieces.join("/")) catch {
+        let joined = pieces.join("/")
+        let parent_path = if joined.is_empty() || joined.has_suffix(":") {
+          joined + "/"
+        } else {
+          joined
+        }
+        let parent = @fs.realpath(parent_path) catch {
           _ =>
             raise @component.Configuration(
               "exporter parent directory unavailable: " + id,
             )
         }
-        if @fs.exists(path) {
-          if @fs.kind(path, follow_symlink=false) != Regular {
+        let kind = Some(@fs.kind(path, follow_symlink=false)) catch {
+          @os_error.OSError(_) as err if err.is_ENOENT() => None
+          _ =>
+            raise @component.Configuration(
+              "exporter output metadata unavailable: " + id,
+            )
+        }
+        if kind is Some(kind) {
+          if kind != Regular {
             raise @component.Configuration(
               "exporter output must be a regular non-symlink file: " + id,
             )
           }
-          if limit > 0 && @fs.file_size(path) > limit.to_int64() {
-            raise @component.Configuration(
-              "existing exporter file exceeds rotation limit: " + id,
-            )
+          if limit > 0 {
+            let size = @fs.file_size(path) catch {
+              _ =>
+                raise @component.Configuration(
+                  "exporter output metadata unavailable: " + id,
+                )
+            }
+            if size > limit.to_int64() {
+              raise @component.Configuration(
+                "existing exporter file exceeds rotation limit: " + id,
+              )
+            }
           }
           @exporter.validate_file_permissions(path) catch {
             _ =>
               raise @component.Configuration(
-                "exporter file permissions are not private: " + id,
+                "exporter file must be private with exactly one hard link: " +
+                id,
               )
           }
         }
-        let canonical = @config.file_path(parent + "/" + name)
+        let canonical = @config.file_path(
+          parent +
+          (if parent.has_suffix("/") || parent.has_suffix("\\") {
+            ""
+          } else {
+            "/"
+          }) +
+          name,
+        )
         if paths.contains(canonical) {
           raise @component.Configuration(
             "exporter files or rotation archives overlap: " + id,
