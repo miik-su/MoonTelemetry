@@ -63,6 +63,8 @@ are rejected. Chunked is the only supported transfer coding. Use plain hex
 chunk sizes without extensions or trailers. Normalize other formats at a
 trusted proxy. See [wire limits](docs/OPERATIONS.md#http-request-limits).
 
+Outbound peers must be trusted (or mediated by a trusted gateway applying response wire limits). The 0.1.10 candidate rejects parsed final response reason over 8 KiB, a parsed field name/value pair over 8 KiB including four separator/CRLF bytes, more than 100 distinct parsed fields, or reason plus total parsed fields over 32 KiB (UTF-8 bytes). Cookies in final responses are rejected; parsed trailer fields use the same field limits, without the reason. This is post-parse validation: merged fields are counted after normalization and the underlying client may already allocate status/header lines, informational responses, chunk-size lines or trailer metadata. These checks do not guarantee caps on wire bytes or allocation by that client. Invalid metadata is not retried.
+
 Successful outbound responses must match the selected media type and decode as
 the signal response. Empty protobuf is valid; empty JSON is invalid. Response
 reads default to 4 MiB and can be configured up to 64 MiB per exporter.

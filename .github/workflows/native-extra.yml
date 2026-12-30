@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       full_suite:
-        description: Run all Native tests on Linux
+        description: Run all Native tests on Linux and macOS
         type: boolean
         default: false
 permissions:
@@ -23,10 +23,14 @@ jobs:
       - run: moon build cmd/moontelemetry --target native
       - run: moon run examples/codec-demo --target native
       - run: moon run benchmarks/metrics --target native --release
-      - run: moon test tests/integration/routing_test.mbt tests/integration/drain_retry_test.mbt --target native
+      - run: moon test tests/integration/routing_test.mbt tests/integration/drain_retry_test.mbt tests/integration/exporter_safety_test.mbt --target native
   full:
-    if: github.event_name == 'workflow_dispatch' && inputs.full_suite
-    runs-on: ubuntu-latest
+    if: (github.event_name == 'workflow_dispatch' && inputs.full_suite) || startsWith(github.ref, 'refs/tags/v')
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262

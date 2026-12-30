@@ -99,6 +99,40 @@ pub async fn read_bounded(reader : &@io.Reader, max_bytes : Int32) -> Bytes {
 }
 
 ///|
+// The pinned HTTP client allocates wire metadata before exposing the parsed
+// response. These are post-parse acceptance limits, not wire allocation caps.
+fn response_metadata_ok(reason : String, headers : @http.Headers) -> Bool {
+  if reason.length() > 8192 || headers.length() > 100 {
+    return false
+  }
+  let mut total = @utf8.encode(reason).length()
+  if total > 8192 {
+    return false
+  }
+  for name, value in headers {
+    let name = name.0
+    if name.length() > 8192 || value.length() > 8192 {
+      return false
+    }
+    let size = @utf8.encode(name).length() + @utf8.encode(value).length() + 4
+    if size > 8192 || size > 32768 - total {
+      return false
+    }
+    total += size
+  }
+  true
+}
+
+///|
+fn validate_response_metadata(response : @http.Response) -> Unit raise {
+  // Cookies are not part of the OTLP export contract. Do not accept them.
+  if !response.cookies.is_empty() ||
+    !response_metadata_ok(response.reason, response.headers) {
+    raise InvalidResponse
+  }
+}
+
+///|
 async fn send_once(
   destination : Destination,
   endpoint : String,
@@ -144,6 +178,7 @@ async fn send_once(
       body,
       extra_headers=headers,
     )
+    validate_response_metadata(response)
     if response.code != 200 {
       if retryable(response.code) {
         let delay = retry_after(
@@ -170,6 +205,9 @@ async fn send_once(
       raise InvalidResponse
     }
     let bytes = read_bounded(client, destination.max_response_bytes)
+    if !response_metadata_ok("", client.trailer()) {
+      raise InvalidResponse
+    }
     let n = @data.rejected(input.signal(), bytes, json~) catch {
       _ => raise InvalidResponse
     }

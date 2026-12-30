@@ -1,5 +1,9 @@
 # Validation records
 
+## 0.1.10 candidate (unreleased)
+
+The candidate builds on the exact 2026-12-27 repair commit `6d493dc62826abb9baf9158369fe7204e2f27b45` (tree `e0760641167ae27300928af8d87c09a3a8ee5401`). [Native key checks](https://github.com/miik-su/MoonTelemetry/actions/runs/52116422643), [interop](https://github.com/miik-su/MoonTelemetry/actions/runs/52116422564), [macOS focused](https://github.com/miik-su/MoonTelemetry/actions/runs/52116422462), [lifecycle](https://github.com/miik-su/MoonTelemetry/actions/runs/52116422465), [TLS/deployment](https://github.com/miik-su/MoonTelemetry/actions/runs/52116422513) and [sanitizers](https://github.com/miik-su/MoonTelemetry/actions/runs/52116422483) succeeded at that prior revision; the optional full job was skipped. New candidate results must identify the new SHA. The candidate adds post-parse exporter metadata rejection (not a pre-allocation HTTP parser). [Release gates](DISTRIBUTION.md) must pass at the candidate SHA; no new remote result or registry publication is claimed here.
+
 [0.1.7 focused checks and mixed metric types](results/0.1.7/README.md) cover admission, routing and bounded final export.
 
 [0.1.6 release and installed package checks](results/0.1.6/README.md) include both main runs and the independent Native consumer.

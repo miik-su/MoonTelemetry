@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.10 (unreleased candidate)
+
+- Reject hard-linked output and rotation files, dangling symlinks and late link collisions; CLI reports configuration failures without revealing private values.
+- Reject oversized parsed final HTTP response metadata, cookies and oversized parsed trailers, without retrying invalid responses. These checks occur after the pinned HTTP client parses metadata; they do not cap wire allocations. Use administrator-controlled upstreams or a trusted gateway that enforces wire limits.
+- Add candidate-specific release gates for Native suites and fuzz regression, and distinguish previous versions, source evidence and linked-library redistribution duties.
+
 ## 0.1.9
 
 - Enforce HTTP/1.1 line, field and framing limits before body admission. Reject repeated fields, ambiguous lengths, chunk extensions and trailers. Review COMPATIBILITY.md before upgrading.

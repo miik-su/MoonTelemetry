@@ -10,6 +10,10 @@
 「8 月黑客松」，依据[活动说明](https://bxup9uklfcb.feishu.cn/wiki/KNrVwEVFziPHiGkQtwhc6w3gndd)第三、六、八、九节。
 本文汇总公开仓库证据，申报承诺和资格以参赛者实际提交的材料与活动方通知为准。
 
+## 0.1.10 未发布候选
+
+候选在 2026-12-27 修复分支 `6d493dc62826abb9baf9158369fe7204e2f27b45`（硬链接出口、CLI 诊断；[当时核心 CI](https://github.com/miik-su/MoonTelemetry/actions/runs/52116422643)）基础上增加出口已解析元数据拒绝与交付检查。旧修复分支的 Windows/Linux/macOS 定向结果不能当成新候选的远端测试。参见 [验证记录](VALIDATION.md)、[发布门槛](DISTRIBUTION.md) 与 [范围](../SCOPE.md)。本索引仍仅记录八月活动的历史申报映射；若用于其他活动，应核对其实际报名编号、截止时间和提交 SHA，不推断本次验收资格或得分。
+
 ## 0.1.9 维护记录
 
 [HTTP 与安全验证](results/0.1.9/README.md)仅对应本次维护，不回溯改变申报基线或历史长测。

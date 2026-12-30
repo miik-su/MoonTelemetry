@@ -47,7 +47,7 @@ The Native RSS shim is original project code. It calls platform system APIs;
 Windows SDK, operating-system libraries and the MoonBit compiler/runtime have
 their own distribution terms. On Linux, the async HTTPS backend uses system
 OpenSSL; on Windows it uses SChannel. Binary distributors must also account for
-their platform's linked libraries. CI actions are build dependencies and retain
+their platform's linked libraries. Before shipping a standalone binary, record actual dynamic dependencies and static link inputs including MoonBit runtime/toolchain CREDITS; review applicable allocator, backtrace, TLS and platform-library notices for the actual binary. The registry archive hash policy is not a binary SBOM or legal attestation. If the inventory or required notices cannot be established, distribute source only. CI actions are build dependencies and retain
 their respective upstream licenses.
 
 ## LLVM exception from upstream protobuf LICENSE

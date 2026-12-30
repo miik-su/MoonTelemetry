@@ -274,6 +274,131 @@ async test "OTLP sessions reuse a connection and invalid media never retries" {
 }
 
 ///|
+async test "oversized parsed response metadata fails without retry and resets connection" {
+  let server = @http.Server(@socket.Addr::new(2130706433U, 0))
+  defer server.close()
+  let calls = [0]
+  @async.with_task_group(async fn(group) {
+    let task = group.spawn(async fn() {
+      server.run_forever(async fn(_, reader, conn) {
+        let _ = reader.read_all()
+        calls[0] += 1
+        let headers = Map::from_array([
+          (@http.CaseInsensitiveString("Content-Type"), "application/json"),
+        ])
+        if calls[0] == 1 || calls[0] == 2 {
+          headers[@http.CaseInsensitiveString("X-Metadata")] = String::make(
+            8193, 'x',
+          )
+        }
+        if calls[0] == 4 {
+          for i in 0..<101 {
+            headers[@http.CaseInsensitiveString("X-Field-\{i}")] = "x"
+          }
+        }
+        if calls[0] == 5 {
+          for i in 0..<5 {
+            headers[@http.CaseInsensitiveString("X-Aggregate-\{i}")] = String::make(
+              7000, 'x',
+            )
+          }
+        }
+        conn.send_response(
+          if calls[0] == 2 {
+            503
+          } else {
+            200
+          },
+          if calls[0] == 3 {
+            String::make(8193, 'x')
+          } else {
+            "OK"
+          },
+          extra_headers=headers,
+          cookies=if calls[0] == 6 {
+            [@http.Cookie("session", "ignored")]
+          } else {
+            []
+          },
+        )
+        conn.write(b"{}")
+        conn.end_response()
+      })
+    })
+    let destination = @exporter.Destination::new(
+      Otlp(
+        endpoint="http://127.0.0.1:\{server.addr.port()}",
+        json=true,
+        timeout_ms=1000,
+        retries=3,
+      ),
+    )
+    let input = @data.decode(
+      Logs,
+      @fs.read_file("tests/fixtures/logs.json").binary(),
+      json=true,
+    )
+    for i in 1..<=6 {
+      assert_eq(destination.send(input), input.count())
+      assert_eq(calls[0], i)
+      assert_true(destination.stats().stringify().contains("invalid_response"))
+    }
+    assert_eq(destination.send(input), 0)
+    assert_eq(calls[0], 7)
+    destination.close()
+    task.cancel()
+  })
+}
+
+///|
+async test "oversized parsed chunk trailers fail without retry" {
+  let server = @socket.TcpServer(@socket.Addr::new(2130706433U, 0))
+  defer server.close()
+  let calls = [0]
+  @async.with_task_group(async fn(group) {
+    let task = group.spawn(async fn() {
+      server.run_forever(async fn(conn, _) {
+        // The client sends a chunked POST; consume it before replying.
+        let _ = conn.read_until("\r\n\r\n")
+        for ;; {
+          let line = conn.read_until("\r\n").unwrap_or("")
+          let length = @string.parse_int(line, radix=16)
+          if length == 0 {
+            let _ = conn.read_until("\r\n")
+            break
+          }
+          let _ = conn.read_exactly(length + 2)
+        }
+        calls[0] += 1
+        conn.write(
+          "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n2\r\n{}\r\n0\r\nX-Trailer: " +
+          String::make(8193, 'x') +
+          "\r\n\r\n",
+        )
+      })
+    })
+    let destination = @exporter.Destination::new(
+      Otlp(
+        endpoint="http://127.0.0.1:\{server.addr.port()}",
+        json=true,
+        timeout_ms=1000,
+        retries=3,
+      ),
+    )
+    let input = @data.decode(
+      Logs,
+      @fs.read_file("tests/fixtures/logs.json").binary(),
+      json=true,
+    )
+    assert_eq(destination.send(input), input.count())
+    assert_eq(calls[0], 1)
+    assert_true(destination.stats().stringify().contains("invalid_response"))
+    destination.close()
+    task.cancel()
+  })
+}
+
+///|
 #cfg(not(platform="windows"))
 async fn make_hard_link(target : String, link_path : String) -> Unit {
   assert_eq(@process.run("ln", [target, link_path], no_console_window=true), 0)

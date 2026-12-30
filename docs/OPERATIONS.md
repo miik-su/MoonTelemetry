@@ -197,6 +197,8 @@ must handle reuse across pipelines safely. Exporters report rejected counts
 and release resources in close. Each close has a deadline; a hung plugin does
 not prevent another plugin closing. Plugins are trusted code.
 
+Outbound connection policy: configure only administrator-controlled OTLP services or a trusted gateway that independently enforces response metadata limits during reads (status line, informational responses, per-line and aggregate headers, chunk-size metadata and trailers). HTTPS authenticates a peer, not its resource behavior. The 0.1.10 candidate checks the final response metadata after the pinned HTTP client returns it, rejecting excess parsed fields/UTF-8 sizes and cookies, and checks parsed trailers after a successful body read. This does not limit the HTTP client’s pre-validation allocations. The body-byte limit and total timeout are distinct controls. See the exact profile in [COMPATIBILITY](../COMPATIBILITY.md).
+
 For a stricter privacy starting point, use `examples/strict-security.json` and
 set distinct MOONTELEMETRY_INGEST_TOKEN / MOONTELEMETRY_HEALTH_TOKEN values.
 It masks every log body, removes non-allowlisted attributes and runs before all

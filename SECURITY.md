@@ -33,6 +33,7 @@ reporter. This policy does not authorize testing other people's deployments.
 
 - Receiver bodies and HTTP peers are untrusted. Size, complexity, deadline and
   shared logical-resource limits apply before admission.
+- Outbound OTLP endpoints must be administrator-controlled services, or reached through a trusted gateway that bounds response status/header lines, header totals/counts, informational responses, chunk-size lines and trailers before forwarding. The pinned async HTTP client materializes metadata before MoonTelemetry can inspect it. Post-parse metadata rejection and bounded response body reads do not cap those allocations; TLS authenticates the peer but does not impose resource limits.
 - Configurations, plugins, environment variables and output directories are
   trusted administrative inputs. Endpoints can reach private services: do not
   accept tenant-supplied configs. Endpoint syntax checking is not an SSRF sandbox.

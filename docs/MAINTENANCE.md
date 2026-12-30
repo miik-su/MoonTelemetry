@@ -12,7 +12,7 @@
 - [GitHub v0.1.4](https://github.com/miik-su/MoonTelemetry/releases/tag/v0.1.4)
   已于 2026-11-26 发布。[Mooncakes 0.1.4](https://mooncakes.io/docs/miik-su/moontelemetry%400.1.4)
   已于 2026-11-28 发布并通过[独立安装](results/2026-11-28/README.md)。
-- `main` 保留 0.1.4 的模块版本号并累积发布后维护改动，见 [CHANGELOG](../CHANGELOG.md)。
+- 历史 0.1.4 维护记录之后已发布 [0.1.9](results/0.1.9/README.md)。当前独立候选为 0.1.10（未发布）；之前的主分支／标签与候选 SHA 必须分开核对，见 [CHANGELOG](../CHANGELOG.md) 与 [发布说明](DISTRIBUTION.md)。
 - 八月黑客松的[验收证据索引](HACKATHON_ACCEPTANCE.md)记录当前交付和待核对的申报材料。
 
 ## 已落实任务

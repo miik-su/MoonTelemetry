@@ -1,6 +1,6 @@
 # 发布与使用
 
-当前源码版本为 0.1.9，目标为 Native。注册表模块为
+当前候选源码版本为 0.1.10（未发布），目标为 Native。已发布版本 0.1.9 与候选源码不同；禁止复用旧标签或注册表版本。注册表模块为
 [`miik-su/moontelemetry`](https://mooncakes.io/docs/miik-su/moontelemetry)。
 版本可用性以 Mooncakes 查询为准。当前 0.1.9 的 GitHub 标签与 Mooncakes 发布包有固定
 源码与校验记录；GitHub Release 页面与标签是不同对象，0.1.9 没有独立 GitHub
@@ -48,6 +48,10 @@ pkgtype(kind: "executable")
 `core/component`。导入包路径，不直接导入单个 `.mbt` 文件。
 
 ## 发布前核对
+
+独立二进制交付之前，按目标平台生成实际链接库／SDK 运行库清单（Linux `ldd`、macOS `otool -L`、Windows `dumpbin /DEPENDENTS`，并保留静态链接输入／工具链 CREDITS）。逐一核对许可证、版权与例外文本，随分发包附必要声明。动态库清单不等于静态链接清单；源码归档的依赖报告不代表二进制许可合规。未完成这些核对时不发布预编译附件。
+
+对同一个候选 SHA，发布前须确认 Native key checks (Linux/Windows)、macOS 检查及 `full_suite`（Linux/macOS）、覆盖反馈变异回归、官方 Collector 互操作、Native 生命周期、Linux Compose/TLS 和 Native sanitizer 均成功；不能使用历史标签的结果替代。版本标签触发整仓检查，但应在打标签前手动运行；新版本注册表安装需在发布后独立消费校验。当前候选的远端结果及新包未完成，不能宣称已发布。
 
 本地打包核对使用 Windows 自带的 `tar` 或 Linux 的 `unzip` 读取归档清单：
 
