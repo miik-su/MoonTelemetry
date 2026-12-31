@@ -3,7 +3,7 @@
 0.1.9 limits inbound HTTP/1.1 lines, field counts and field bytes during reads.
 The [supported subset](COMPATIBILITY.md) rejects ambiguous framing. Inbound
 TLS still requires a trusted proxy. Outbound OTLP can select a PEM trust bundle
-per HTTPS exporter. The new limits do not apply to upstream response headers.
+per HTTPS exporter. 0.1.10 is an unreleased candidate. It rejects oversized parsed final response metadata and parsed trailers after HTTP parsing. This is not a pre-allocation wire limit. The pinned async HTTP client can allocate response status lines, headers, informational responses, chunk-size lines and trailer metadata before these checks; use an administrator-controlled upstream or a trusted gateway enforcing wire limits. Outbound responses from arbitrary hostile servers are outside this resource-boundary contract.
 
 MoonTelemetry is a native MoonBit observability Collector. It receives Logs,
 Metrics and Traces over OTLP/HTTP, processes them in configured order and fans

@@ -22,3 +22,36 @@ test "CLI commands reject missing paths and unknown arguments" {
     )
   }
 }
+
+///|
+test "CLI configuration diagnostics retain reasons without echoing private input" {
+  assert_eq(
+    @cli.configuration_diagnostic(
+      "exporter file must be private with exactly one hard link: private/path/token",
+    ),
+    "configuration: exporter file must be private with exactly one hard link",
+  )
+  assert_eq(
+    @cli.configuration_diagnostic(
+      "service.queue_capacity: expected positive integer within limit",
+    ),
+    "service configuration: expected positive integer within limit",
+  )
+  assert_eq(
+    @cli.configuration_diagnostic(
+      "service.pipelines.logs: unknown exporter secret-token\nextra",
+    ),
+    "service configuration: unknown exporter",
+  )
+  assert_eq(
+    @cli.configuration_diagnostic(
+      "environment: missing variable PRIVATE_VARIABLE_NAME",
+    ),
+    "environment reference: missing variable",
+  )
+  assert_false(
+    @cli.configuration_diagnostic("private arbitrary value").contains(
+      "private arbitrary value",
+    ),
+  )
+}

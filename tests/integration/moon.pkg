@@ -6,6 +6,7 @@ import {
   "moonbitlang/async/http",
   "moonbitlang/async/socket",
   "moonbitlang/async/fs",
+  "moonbitlang/async/process",
   "moonbitlang/async/io",
   "moonbitlang/async/gzip",
   "miik-su/moontelemetry/core/data",

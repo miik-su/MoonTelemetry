@@ -33,6 +33,7 @@ reporter. This policy does not authorize testing other people's deployments.
 
 - Receiver bodies and HTTP peers are untrusted. Size, complexity, deadline and
   shared logical-resource limits apply before admission.
+- Outbound OTLP endpoints must be administrator-controlled services, or reached through a trusted gateway that bounds response status/header lines, header totals/counts, informational responses, chunk-size lines and trailers before forwarding. The pinned async HTTP client materializes metadata before MoonTelemetry can inspect it. Post-parse metadata rejection and bounded response body reads do not cap those allocations; TLS authenticates the peer but does not impose resource limits.
 - Configurations, plugins, environment variables and output directories are
   trusted administrative inputs. Endpoints can reach private services: do not
   accept tenant-supplied configs. Endpoint syntax checking is not an SSRF sandbox.
@@ -45,8 +46,10 @@ reporter. This policy does not authorize testing other people's deployments.
 - Optional denial diagnostics contain socket addresses but exclude credentials
   and telemetry. Limit access to the resulting operational logs.
 - Keep output directories private. Preflight rejects file/rotation collisions and
-  existing symlink outputs, but cannot prevent a hostile local user replacing
-  directories after validation. It is not a filesystem sandbox.
+  existing symlink outputs (including dangling links) and existing multiply linked
+  outputs or rotation archives. Link count is rechecked on the opened regular file
+  before writes and on existing archives before rotation. These checks cannot
+  prevent a hostile local user replacing directories after validation. It is not a filesystem sandbox.
   POSIX telemetry files are created with mode 0600, and files with group or
   other permissions are refused. Windows uses the parent directory's ACL.
 - Redaction must run before detailed debug/file/remote exporters. Masking selected

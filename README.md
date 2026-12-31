@@ -6,11 +6,11 @@
 
 MoonBit Native 可观测性 Collector：独立接收 Logs、Metrics、Traces，按顺序处理，
 通过独立有界队列转发到 Debug、轮转 JSONL 文件和 OTLP/HTTP 目标。
-[**MoonTelemetry 0.1.9（实验性）**](https://mooncakes.io/docs/miik-su/moontelemetry%400.1.9) 在读取时限制 HTTP/1.1 请求行和单行头各 8 KiB，头部合计 32 KiB、最多 100 个字段。
+**MoonTelemetry 0.1.10（实验性候选）** 基于 [已发布 0.1.9](https://mooncakes.io/docs/miik-su/moontelemetry%400.1.9)。接收端在读取时限制 HTTP/1.1 请求行和单行头各 8 KiB，头部合计 32 KiB、最多 100 个字段。
 超限返回 431，重复字段和冲突的消息长度返回 400 并关闭连接。升级前请核对
 [HTTP 兼容范围](COMPATIBILITY.md)，尤其是分块扩展、尾部字段与代理转发方式。
 HTTPS 出口可通过 [`ca_file`](docs/DEPLOYMENT.md#exporter-trust) 指定 PEM 信任根，接收端 TLS 由可信代理终止。
-详见 [0.1.9 验证记录](docs/results/0.1.9/README.md)。严格过载模式为每个出口预留槽位与原始包字节。
+0.1.10 增加出口硬链接隔离、CLI 隐私诊断与已解析响应元数据拒绝；出口仅支持可信服务或实施线速限制的可信网关，不能限制底层 HTTP 客户端的预解析分配。详见 [范围](SCOPE.md) 与 [0.1.9 历史验证记录](docs/results/0.1.9/README.md)。严格过载模式为每个出口预留槽位与原始包字节。
 启用令牌后，已开放的端点先鉴权再检查方法及媒体类型。路由新增选中、未选中和失败副本统计。
 停机前可用 `service.self_metrics.final_timeout_ms` 限时发送最终快照，默认关闭。
 排空期间保留原有重试次数、等待时间和导出期限，CLI 将最终统计写到标准错误流。
@@ -125,8 +125,7 @@ OTLP 使用 `auth_token`，健康检查使用 `health_token`。
 独立工作流验证官方 Go Collector 互操作、覆盖反馈模糊测试与故障行为。
 macOS ARM64 执行检查、构建、示例、Metrics 基准和路由及排空专项测试。
 见 [0.1.7 关键回归及复杂 Metrics 数据](docs/results/0.1.7/README.md)。
-整仓命令 `moon test --target native` 仅在手动选择 [Native 扩展工作流](.github/workflows/native-extra.yml)
-的 `full_suite` 时于 Ubuntu 执行。逐包 CI 与手动整仓运行分别记录。
+整仓命令 `moon test --target native` 在 [Native 扩展工作流](.github/workflows/native-extra.yml) 的 Linux push/PR、版本标签或手动选择 `full_suite` 时执行，同时保留 macOS 专项和逐包 CI。
 各项结果必须按源提交和日期解读，当前状态以相应提交的 Actions 结果为准。
 
 一个保留的历史例子：`89ed4eb` 在 Windows 同进程合成负载下运行一小时／32 客户端，

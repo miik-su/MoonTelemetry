@@ -272,3 +272,260 @@ async test "OTLP sessions reuse a connection and invalid media never retries" {
     task.cancel()
   })
 }
+
+///|
+async test "oversized parsed response metadata fails without retry and resets connection" {
+  let server = @http.Server(@socket.Addr::new(2130706433U, 0))
+  defer server.close()
+  let calls = [0]
+  @async.with_task_group(async fn(group) {
+    let task = group.spawn(async fn() {
+      server.run_forever(async fn(_, reader, conn) {
+        let _ = reader.read_all()
+        calls[0] += 1
+        let headers = Map::from_array([
+          (@http.CaseInsensitiveString("Content-Type"), "application/json"),
+        ])
+        if calls[0] == 1 || calls[0] == 2 {
+          headers[@http.CaseInsensitiveString("X-Metadata")] = String::make(
+            8193, 'x',
+          )
+        }
+        if calls[0] == 4 {
+          for i in 0..<101 {
+            headers[@http.CaseInsensitiveString("X-Field-\{i}")] = "x"
+          }
+        }
+        if calls[0] == 5 {
+          for i in 0..<5 {
+            headers[@http.CaseInsensitiveString("X-Aggregate-\{i}")] = String::make(
+              7000, 'x',
+            )
+          }
+        }
+        conn.send_response(
+          if calls[0] == 2 {
+            503
+          } else {
+            200
+          },
+          if calls[0] == 3 {
+            String::make(8193, 'x')
+          } else {
+            "OK"
+          },
+          extra_headers=headers,
+          cookies=if calls[0] == 6 {
+            [@http.Cookie("session", "ignored")]
+          } else {
+            []
+          },
+        )
+        conn.write(b"{}")
+        conn.end_response()
+      })
+    })
+    let destination = @exporter.Destination::new(
+      Otlp(
+        endpoint="http://127.0.0.1:\{server.addr.port()}",
+        json=true,
+        timeout_ms=1000,
+        retries=3,
+      ),
+    )
+    let input = @data.decode(
+      Logs,
+      @fs.read_file("tests/fixtures/logs.json").binary(),
+      json=true,
+    )
+    for i in 1..<=6 {
+      assert_eq(destination.send(input), input.count())
+      assert_eq(calls[0], i)
+      assert_true(destination.stats().stringify().contains("invalid_response"))
+    }
+    assert_eq(destination.send(input), 0)
+    assert_eq(calls[0], 7)
+    destination.close()
+    task.cancel()
+  })
+}
+
+///|
+async test "oversized parsed chunk trailers fail without retry" {
+  let server = @socket.TcpServer(@socket.Addr::new(2130706433U, 0))
+  defer server.close()
+  let calls = [0]
+  @async.with_task_group(async fn(group) {
+    let task = group.spawn(async fn() {
+      server.run_forever(async fn(conn, _) {
+        // The client sends a chunked POST; consume it before replying.
+        let _ = conn.read_until("\r\n\r\n")
+        for ;; {
+          let line = conn.read_until("\r\n").unwrap_or("")
+          let length = @string.parse_int(line, radix=16)
+          if length == 0 {
+            let _ = conn.read_until("\r\n")
+            break
+          }
+          let _ = conn.read_exactly(length + 2)
+        }
+        calls[0] += 1
+        conn.write(
+          "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n2\r\n{}\r\n0\r\nX-Trailer: " +
+          String::make(8193, 'x') +
+          "\r\n\r\n",
+        )
+      })
+    })
+    let destination = @exporter.Destination::new(
+      Otlp(
+        endpoint="http://127.0.0.1:\{server.addr.port()}",
+        json=true,
+        timeout_ms=1000,
+        retries=3,
+      ),
+    )
+    let input = @data.decode(
+      Logs,
+      @fs.read_file("tests/fixtures/logs.json").binary(),
+      json=true,
+    )
+    assert_eq(destination.send(input), input.count())
+    assert_eq(calls[0], 1)
+    assert_true(destination.stats().stringify().contains("invalid_response"))
+    destination.close()
+    task.cancel()
+  })
+}
+
+///|
+#cfg(not(platform="windows"))
+async fn make_hard_link(target : String, link_path : String) -> Unit {
+  assert_eq(@process.run("ln", [target, link_path], no_console_window=true), 0)
+}
+
+///|
+#cfg(platform="windows")
+async fn make_hard_link(target : String, link_path : String) -> Unit {
+  assert_eq(
+    @process.run(
+      "powershell.exe",
+      [
+        "-NoProfile", "-NonInteractive", "-Command", "$ErrorActionPreference='Stop'; New-Item -ItemType HardLink -Path $env:MT_TEST_LINK -Target $env:MT_TEST_TARGET | Out-Null",
+      ],
+      extra_env={ "MT_TEST_TARGET": target, "MT_TEST_LINK": link_path },
+      no_console_window=true,
+    ),
+    0,
+  )
+}
+
+///|
+fn file_pair_config(a : String, b : String) -> @config.Config raise {
+  let source : Json = {
+    "receivers": { "otlp": {} },
+    "exporters": {
+      "file/a": { "path": Json::string(a), "max_bytes": 4096, "max_files": 2 },
+      "file/b": { "path": Json::string(b), "max_bytes": 4096, "max_files": 2 },
+    },
+    "service": {
+      "pipelines": {
+        "logs": {
+          "receivers": ["otlp"],
+          "processors": [],
+          "exporters": ["file/a", "file/b"],
+        },
+      },
+    },
+  }
+  @config.parse(source.stringify())
+}
+
+///|
+async test "preflight rejects hard-linked current files and rotation archives" {
+  let dir = @fs.tmpdir(prefix="moontelemetry-links-")
+  defer @fs.rmdir(dir, recursive=true)
+  let a = dir + "/a.jsonl"
+  let b = dir + "/b.jsonl"
+  @fs.write_file(a, "sentinel", permission=0o600)
+  for link_path in [b, b + ".1"] {
+    make_hard_link(a, link_path)
+    let runtime = @service.Runtime::new(file_pair_config(a, b))
+    let rejected = try {
+      runtime.preflight()
+      false
+    } catch {
+      @component.Configuration(message) =>
+        message.contains("exactly one hard link")
+      _ => false
+    }
+    assert_true(rejected)
+    assert_eq(@fs.read_file(a).text(), "sentinel")
+    assert_eq(@fs.read_file(link_path).text(), "sentinel")
+    @fs.remove(link_path)
+  }
+  // Unrelated regular files and normal file creation are unaffected.
+  @fs.write_file(b, "other", permission=0o600)
+  @service.Runtime::new(file_pair_config(a, b)).preflight()
+}
+
+///|
+#cfg(not(platform="windows"))
+async test "preflight rejects dangling symbolic links without creating targets" {
+  let dir = @fs.tmpdir(prefix="moontelemetry-dangling-")
+  defer @fs.rmdir(dir, recursive=true)
+  let a = dir + "/a.jsonl"
+  let b = dir + "/b.jsonl"
+  let target = dir + "/missing.jsonl"
+  @fs.symlink(target~, b + ".1")
+  let runtime = @service.Runtime::new(file_pair_config(a, b))
+  assert_true(
+    try {
+      runtime.preflight()
+      false
+    } catch {
+      @component.Configuration(message) =>
+        message.contains("regular non-symlink file")
+      _ => false
+    },
+  )
+  assert_false(@fs.exists(target))
+  assert_true(@fs.kind(b + ".1", follow_symlink=false) == SymLink)
+}
+
+///|
+async test "append and rotation refuse a hard link introduced after validation" {
+  let dir = @fs.tmpdir(prefix="moontelemetry-runtime-links-")
+  defer @fs.rmdir(dir, recursive=true)
+  let path = dir + "/out.jsonl"
+  let link_path = dir + "/link_path.jsonl"
+  let input = @data.from_json(Logs, {
+    "resourceLogs": [
+      { "scopeLogs": [{ "logRecords": [{ "body": { "stringValue": "x" } }] }] },
+    ],
+  })
+  let initial = @exporter.Destination::new(File(path))
+  assert_eq(initial.send(input), 0)
+  let contents = @fs.read_file(path).text()
+  let size = @fs.file_size(path).to_int()
+  make_hard_link(path, link_path)
+  assert_eq(initial.send(input), input.count())
+  assert_true(initial.stats().stringify().contains("file_single_link_required"))
+  assert_eq(@fs.read_file(path).text(), contents)
+  assert_eq(@fs.read_file(link_path).text(), contents)
+  initial.close()
+  @fs.remove(link_path)
+  @fs.write_file(link_path, "archive sentinel", permission=0o600)
+  make_hard_link(link_path, path + ".1")
+  let rotating = @exporter.Destination::new(
+    RotatingFile(path~, max_bytes=size, max_files=2),
+  )
+  assert_eq(rotating.send(input), input.count())
+  assert_true(
+    rotating.stats().stringify().contains("file_single_link_required"),
+  )
+  assert_eq(@fs.read_file(path).text(), contents)
+  assert_eq(@fs.read_file(path + ".1").text(), "archive sentinel")
+  assert_eq(@fs.read_file(link_path).text(), "archive sentinel")
+  rotating.close()
+}

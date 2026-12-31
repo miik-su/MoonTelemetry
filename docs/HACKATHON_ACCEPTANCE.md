@@ -10,6 +10,14 @@
 「8 月黑客松」，依据[活动说明](https://bxup9uklfcb.feishu.cn/wiki/KNrVwEVFziPHiGkQtwhc6w3gndd)第三、六、八、九节。
 本文汇总公开仓库证据，申报承诺和资格以参赛者实际提交的材料与活动方通知为准。
 
+## 0.1.10 验收候选
+
+- 基于 main `fc224d2fc941ef84df8496e1206543915aeaceb0`，保留其 RC3 工具链、双接收器三信号路由和最终自指标验证，并整合出口文件隔离、安全 CLI 诊断和已解析响应元数据上限。
+- 使用 `moon version --all` 核验 moonc ≥ 1.0.0-rc3；仓库的 [SDK/Core 锁](../.github/actions/setup-verified-moon/lock.json) 固定 RC3 编译器及归档哈希。[README](../README.md) 描述安装与示例，[范围](../SCOPE.md) 明确安全及功能边界。
+- 验收可执行 `moon check --target native --deny-warn`、`moon build cmd/moontelemetry --target native --release --deny-warn`、`moon test --target native --deny-warn`、`moon run examples/codec-demo --target native` 和 `moon run tools/check_distribution.mbtx --target native`。公开 CI 的逐包、整仓、故障与互操作测试分别核对实际提交。
+- 项目采用 Apache-2.0，来源与依赖许可见 [第三方声明](../THIRD_PARTY_NOTICES.md)，[依赖验证](../tools/check_dependencies.mbtx) 核对完整包清单、许可来源。正式发布状态以 [Mooncakes](https://mooncakes.io/docs/miik-su/moontelemetry) 和独立安装结果为准；不得把旧包或其他提交的 CI 当作当前验证。
+- 现有 0.1.9 发布与历史测试证据仍保持原始版本身份；不得改写旧标签或推断验收结果。
+
 ## 0.1.9 维护记录
 
 [HTTP 与安全验证](results/0.1.9/README.md)仅对应本次维护，不回溯改变申报基线或历史长测。

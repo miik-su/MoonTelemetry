@@ -153,6 +153,14 @@ Batch limits bound serialized retention. One request can exceed the batch
 record threshold while remaining within its byte bound. Overflow, filter
 decisions, processor errors and shutdown loss have separate counters.
 
+## Configuration diagnostics
+
+The default CLI's `validate` and `run` commands report a nonzero exit status and
+fixed, safe reasons for recognized configuration errors. They do not echo raw
+configuration values, paths, component IDs, environment variable names or plugin
+messages. Missing configuration files and malformed JSON get separate generic
+reasons. Library exceptions keep their detailed context for trusted callers.
+
 ## Files, plugins and shutdown
 
 JSONL exporters default to max_bytes: 67108864 and max_files: 5, including the
@@ -161,7 +169,13 @@ larger than the size limit is rejected before constructing the JSONL output.
 The output's encoded bytes are measured before encoding and charged against the
 logical budget in addition to model conversion workspace. New POSIX files use
 0600 and an existing file with group or other permissions is rejected. On
-Windows, use an appropriately restricted parent directory ACL. File appends
+Windows, use an appropriately restricted parent directory ACL. Existing configured
+outputs and archives must be regular files with exactly one hard link, including
+on Windows. A filesystem that cannot establish the link count is refused. Do not
+use hard links as backups of active telemetry or retained archives; copy files
+instead. Link count is rechecked before appending and rotating existing files.
+The checks assume an administrator-controlled output directory, not a filesystem
+sandbox against concurrent hostile path changes. File appends
 explicitly request data synchronization. Rotation directory entries and
 in-memory queues do not have a crash-persistence guarantee.
 Rotation bounds files managed by that destination, not the entire disk; monitor
@@ -182,6 +196,8 @@ Factories validate without I/O. Processors return independent envelopes and
 must handle reuse across pipelines safely. Exporters report rejected counts
 and release resources in close. Each close has a deadline; a hung plugin does
 not prevent another plugin closing. Plugins are trusted code.
+
+Outbound connection policy: configure only administrator-controlled OTLP services or a trusted gateway that independently enforces response metadata limits during reads (status line, informational responses, per-line and aggregate headers, chunk-size metadata and trailers). HTTPS authenticates a peer, not its resource behavior. The 0.1.10 candidate checks the final response metadata after the pinned HTTP client returns it, rejecting excess parsed fields/UTF-8 sizes and cookies, and checks parsed trailers after a successful body read. This does not limit the HTTP client’s pre-validation allocations. The body-byte limit and total timeout are distinct controls. See the exact profile in [COMPATIBILITY](../COMPATIBILITY.md).
 
 For a stricter privacy starting point, use `examples/strict-security.json` and
 set distinct MOONTELEMETRY_INGEST_TOKEN / MOONTELEMETRY_HEALTH_TOKEN values.

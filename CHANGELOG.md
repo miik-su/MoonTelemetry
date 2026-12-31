@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.10
+
+- Require MoonBit RC3 and retain the verified compiler/Core archive lock. Add multi-receiver routing and final self-metrics regression coverage.
+- Reject overlapping or hard-linked exporter files, and emit fixed CLI configuration diagnostics without exposing private user input.
+- Reject excessive parsed outbound response metadata and cookies without retry. Outbound peers must remain trusted or mediated by a trusted wire-bounding gateway.
+
 ## 0.1.9
 
 - Enforce HTTP/1.1 line, field and framing limits before body admission. Reject repeated fields, ambiguous lengths, chunk extensions and trailers. Review COMPATIBILITY.md before upgrading.

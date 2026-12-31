@@ -1,6 +1,6 @@
 # 发布与使用
 
-当前源码版本为 0.1.9，目标为 Native。注册表模块为
+当前源码版本为 0.1.10（候选），目标为 Native。注册表模块为
 [`miik-su/moontelemetry`](https://mooncakes.io/docs/miik-su/moontelemetry)。
 版本可用性以 Mooncakes 查询为准。历史版本见 [0.1.5 安装与负载验证](results/0.1.5/README.md)
 和 [0.1.4 发布核对](RELEASE_0.1.4.md)。历史结果不覆盖 0.1.6 的停机修复。
@@ -27,7 +27,7 @@ codec-demo 无需网络服务，直接验证公开协议 API 的 JSON→Protobuf
 在调用方模块执行：
 
 ```sh
-moon add miik-su/moontelemetry@0.1.9
+moon add miik-su/moontelemetry@0.1.9 # 已发布基线；0.1.10 候选发布确认后才可安装
 ```
 
 调用方 `moon.pkg`：
@@ -81,7 +81,7 @@ THIRD_PARTY_NOTICES.md、源码、C shim、示例及 fixtures 来源说明；不
 
 ## 固定交付版本
 
-每次发行记录通过检查的源码标签和完整 SHA。GitHub 与 Mooncakes 模块对应同一交付基线。
+每次发行记录通过检查的源码标签和完整 SHA。0.1.10 候选须发布后独立验证，不沿用 0.1.9 的安装证据。GitHub 与 Mooncakes 模块对应同一交付基线。
 如使用可选 Gitlink 镜像，
 也需保持一致。八月黑客松不要求 Gitlink。后续修复使用新版本，
 不要移动已发布标签。原始验证数据仍引用实际测量的历史提交。
