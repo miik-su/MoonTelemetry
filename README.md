@@ -6,7 +6,11 @@
 
 MoonBit Native 可观测性 Collector：独立接收 Logs、Metrics、Traces，按顺序处理，
 通过独立有界队列转发到 Debug、轮转 JSONL 文件和 OTLP/HTTP 目标。
-**MoonTelemetry 0.1.10（实验性候选）** 基于 [已发布 0.1.9](https://mooncakes.io/docs/miik-su/moontelemetry%400.1.9)。接收端在读取时限制 HTTP/1.1 请求行和单行头各 8 KiB，头部合计 32 KiB、最多 100 个字段。
+**[MoonTelemetry 0.1.10（实验性，已发布）](https://mooncakes.io/docs/miik-su/moontelemetry%400.1.10)** 基于历史版本 0.1.9。
+
+**0.1.10 发布核对（2026-12-31）：** [Mooncakes 0.1.10](https://mooncakes.io/docs/miik-su/moontelemetry%400.1.10) 对应 [源码提交 39a0a97](https://github.com/miik-su/MoonTelemetry/commit/39a0a97c30413d348e295d75f7f3357f23e34b5a)，该提交完整 CI 通过。未登录的 Linux RC3 独立项目从注册中心下载精确版本，公开 API 的 OTLP Protobuf 日志往返示例通过。注册表 SHA-256 与发布 ZIP 一致：`88732e8e0b182b1b995861b3310d0b66e34c483bbd45ff3766490b32feb4b8d7`。本段为发布后仓库说明，不代表重新执行历史负载或全平台安装测试。
+
+接收端在读取时限制 HTTP/1.1 请求行和单行头各 8 KiB，头部合计 32 KiB、最多 100 个字段。
 超限返回 431，重复字段和冲突的消息长度返回 400 并关闭连接。升级前请核对
 [HTTP 兼容范围](COMPATIBILITY.md)，尤其是分块扩展、尾部字段与代理转发方式。
 HTTPS 出口可通过 [`ca_file`](docs/DEPLOYMENT.md#exporter-trust) 指定 PEM 信任根，接收端 TLS 由可信代理终止。

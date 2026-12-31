@@ -1,6 +1,6 @@
 # 发布与使用
 
-当前源码版本为 0.1.10（候选），目标为 Native。注册表模块为
+当前源码版本为 0.1.10（已发布），目标为 Native。注册表模块为
 [`miik-su/moontelemetry`](https://mooncakes.io/docs/miik-su/moontelemetry)。
 版本可用性以 Mooncakes 查询为准。历史版本见 [0.1.5 安装与负载验证](results/0.1.5/README.md)
 和 [0.1.4 发布核对](RELEASE_0.1.4.md)。历史结果不覆盖 0.1.6 的停机修复。
@@ -27,7 +27,7 @@ codec-demo 无需网络服务，直接验证公开协议 API 的 JSON→Protobuf
 在调用方模块执行：
 
 ```sh
-moon add miik-su/moontelemetry@0.1.9 # 已发布基线；0.1.10 候选发布确认后才可安装
+moon add miik-su/moontelemetry@0.1.10
 ```
 
 调用方 `moon.pkg`：
@@ -81,7 +81,9 @@ THIRD_PARTY_NOTICES.md、源码、C shim、示例及 fixtures 来源说明；不
 
 ## 固定交付版本
 
-每次发行记录通过检查的源码标签和完整 SHA。0.1.10 候选须发布后独立验证，不沿用 0.1.9 的安装证据。GitHub 与 Mooncakes 模块对应同一交付基线。
+每次发行记录通过检查的源码完整 SHA，若有标签则保留标签。**0.1.10 发布核对（2026-12-31）：** [Mooncakes 0.1.10](https://mooncakes.io/docs/miik-su/moontelemetry%400.1.10) 对应 [源码提交 39a0a97](https://github.com/miik-su/MoonTelemetry/commit/39a0a97c30413d348e295d75f7f3357f23e34b5a)，该提交完整 CI 通过。未登录的 Linux RC3 独立项目从注册中心下载精确版本，公开 API 的 OTLP Protobuf 日志往返示例通过。注册表 SHA-256 与发布 ZIP 一致：`88732e8e0b182b1b995861b3310d0b66e34c483bbd45ff3766490b32feb4b8d7`。本段为发布后仓库说明，不代表重新执行历史负载或全平台安装测试。
+
+GitHub 与 Mooncakes 模块对应同一交付基线。
 如使用可选 Gitlink 镜像，
 也需保持一致。八月黑客松不要求 Gitlink。后续修复使用新版本，
 不要移动已发布标签。原始验证数据仍引用实际测量的历史提交。
