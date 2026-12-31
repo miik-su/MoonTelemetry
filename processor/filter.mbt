@@ -14,8 +14,8 @@ priv enum Rule {
 
 ///|
 /// Bounded exclusion predicate; matching records/data points are removed.
-pub struct Filter {
-  priv rule : Rule
+struct Filter {
+  rule : Rule
 }
 
 ///|
