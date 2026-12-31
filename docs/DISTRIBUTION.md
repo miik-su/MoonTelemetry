@@ -7,7 +7,7 @@
 
 ## 从源码运行
 
-从当前 main 构建时，使用 `moon 0.1.20261126` / `moonc 1.0.0-rc1+3c0520448` 和 Native C 编译器。
+从当前 main 构建时，使用 `moon 0.1.20261218` / `moonc 1.0.0-rc3+59b6157b9` 和 Native C 编译器。
 Windows 使用 MSVC，Linux 使用 C 编译器及 async HTTPS 所需系统库。
 先用 `moon version --all` 确认实际工具链；本机系统版本可能与 CI 不同。
 
